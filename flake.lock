@@ -204,11 +204,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795992536,
-        "narHash": "sha256-f38A4EpGModFX+74mS6I4BmbstQ/9JzConpM6MNpQIQ=",
+        "lastModified": 1796480299,
+        "narHash": "sha256-siP4MaJhI7oHIAWrCPPdWbDA9LXaEqsae75NCII4+fY=",
         "owner": "Irgendeinwer",
         "repo": "MissNix",
-        "rev": "e6ce5c8ffa3a05e154e3d1f208e7880ae09399bd",
+        "rev": "9f56bfe4b61338af24066c7bda0484d812dbde0f",
         "type": "github"
       },
       "original": {
