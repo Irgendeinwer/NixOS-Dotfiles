@@ -1,0 +1,86 @@
+{ lib }:
+rec {
+  validGithubRepo =
+    repo: builtins.match "[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+" repo != null && !(lib.hasSuffix ".git" repo);
+
+  sanitizeRepoName = repo: builtins.replaceStrings [ "/" "." "-" ] [ "_" "_" "_" ] repo;
+
+  mkSshHostBlock = host: keyPath: ''
+    Host ${host}
+      HostName github.com
+      User git
+      IdentityFile ${keyPath}
+      IdentitiesOnly yes
+      IdentityAgent none
+      BatchMode yes
+      StrictHostKeyChecking accept-new
+  '';
+
+  # GitHub accepts the first matching deploy key offered on github.com, so each
+  # private repository needs its own host alias paired with a Git insteadOf rule.
+  mkSshConfig =
+    {
+      entries,
+      defaultKeyPath,
+    }:
+    lib.concatStringsSep "\n" (
+      (map (entry: mkSshHostBlock entry.alias entry.keyPath) entries)
+      ++ [ (mkSshHostBlock "github.com" defaultKeyPath) ]
+    );
+
+  mkGitRewritePairs =
+    entries:
+    lib.concatMap (entry: [
+      {
+        key = "url.ssh://git@${entry.alias}/${entry.repo}.insteadOf";
+        value = "ssh://git@github.com/${entry.repo}";
+      }
+      {
+        key = "url.ssh://git@${entry.alias}/${entry.repo}.insteadOf";
+        value = "git@github.com:${entry.repo}";
+      }
+    ]) entries;
+
+  mkGitEnvShell =
+    entries:
+    let
+      pairs = mkGitRewritePairs entries;
+    in
+    lib.concatStringsSep " " (
+      [ "GIT_CONFIG_COUNT=${lib.escapeShellArg (toString (builtins.length pairs))}" ]
+      ++ lib.concatLists (
+        lib.imap0 (i: pair: [
+          "GIT_CONFIG_KEY_${toString i}=${lib.escapeShellArg pair.key}"
+          "GIT_CONFIG_VALUE_${toString i}=${lib.escapeShellArg pair.value}"
+        ]) pairs
+      )
+    );
+
+  mkGitEnvironment =
+    {
+      entries,
+      sshConfigFile,
+    }:
+    let
+      pairs = mkGitRewritePairs entries;
+    in
+    {
+      GIT_CONFIG_COUNT = toString (builtins.length pairs);
+      GIT_SSH_COMMAND = "ssh -F ${sshConfigFile}";
+      NIX_SSHOPTS = "-F ${sshConfigFile}";
+    }
+    // builtins.listToAttrs (
+      lib.concatLists (
+        lib.imap0 (i: pair: [
+          {
+            name = "GIT_CONFIG_KEY_${toString i}";
+            value = pair.key;
+          }
+          {
+            name = "GIT_CONFIG_VALUE_${toString i}";
+            value = pair.value;
+          }
+        ]) pairs
+      )
+    );
+}

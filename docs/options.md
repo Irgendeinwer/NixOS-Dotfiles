@@ -22,25 +22,28 @@ to that value.
 | --- | --- |
 | `custom.system` | `android.enable`, `android.user`; `direnv.enable`, `lix.enable`, `nh.enable` (all three default **true**); `kernel` (`latest` by default, `lts` or `cachyos`; ignored for containers). |
 | `custom.system.boot` | `silent.enable`; `secureboot.enable`, `secureboot.pkiBundle`. |
-| `custom.system.container` | `enable`, `authorizedKeys`; sets up the nspawn baseline and the container's SSH keys. |
+| `custom.system.autoUpgrade` | `enable`, `flake` (defaults to `github:Irgendeinwer/NixOS-Dotfiles#<hostName>`), `dates` (default `06:45`), `randomizedDelaySec` (default `15m`), `operation` (`boot` by default, or `switch`), `persistent` (default true), `allowReboot` (default false), `secretsFile` (defaults to `secrets/<hostName>.yaml`), `deployKeys` (`owner/repo` -> sops key name), `primaryRepo`. Pulls the committed `flake.lock` from `main` (`upgrade = false`) using per-repo SSH host aliases and Git `insteadOf` rewrites for private inputs. If `secretsFile` does not exist yet, warns and leaves `system.autoUpgrade` disabled; see [portals](portals.md). |
+| `custom.system.container` | `enable`, `authorizedKeys` (defaults to `custom.system.ssh.authorizedKeys`); sets up the nspawn baseline and the container's SSH keys. |
 | `custom.system.power` | `upower.enable`, `ignorePowerKey`, `suspendThenHibernate.enable`, `suspendThenHibernate.hibernateDelaySec` (unsigned seconds, default 3600). These power features are independently selected. |
 | `custom.system.remoteBuilder` | `enable`, `offload` (default true), `host`, `hostPublicKey`, `cachePublicKey`, `maxJobs` (positive), `tailscaleHost` (nullable), `tailscaleSubstituter` (default false), `tailscaleSubstituterPriority` (positive, default 50), `extraHostAliases` (additional `/etc/hosts` names synced alongside `host` via mDNS). Offload, the client key and remote builds take effect only when the feature is enabled; cache-only operation is supported. `tailscaleHost` pins SSH host keys for remote/on-demand access without moving automatic builds off the LAN, and `tailscaleSubstituter` adds Harmonia as a lower-priority fallback behind `cache.nixos.org`. |
 | `custom.system.security.hardening` | `enable`, `lockdownEmergencyShell` (default false). Emergency-shell lockdown is applied only with hardening enabled. |
 | `custom.system.security.localCa` | `enable` (default **true**), `certificateFile` (defaults to `assets/junix-ca.pem` when present, else `null`). Adds the repository's private Root CA to `security.pki.certificateFiles`, Zen Browser's certificate policy, and `~/.pki/nssdb` (for Chromium/Electron apps). |
+| `custom.system.ssh` | `enable`, `authorizedKeys` (shared admin ed25519 keys by default), `permitRootLogin` (default true -> `prohibit-password`), `publishMdns` (default true -> `<hostName>.local` via IPv4 Avahi). Key-only OpenSSH (`PasswordAuthentication = false`, `KbdInteractiveAuthentication = false`) for `root` and `custom.user`. |
 | `custom.desktop` | `enable`, `wayland.enable`, `fonts.enable`; their related defaults and independent overrides are described below. |
 | `custom.desktop.hyprland` | `enable`, `layerBlur`, `monitors`. The last two affect the Hyprland session only. |
+| `custom.desktop.plasma` | `enable`, `wayland` (default true), `xkbLayout` (default `"de"`), `excludePackages` (default `[ ]`), `autoLogin.{enable,user}` (off by default). Enables KDE Plasma 6 with SDDM (KWin Wayland greeter on Wayland; X11 when `wayland = false`), `NIXOS_OZONE_WL=1` and `xdgOpenUsePortal`. Asserts `greetd.enable` is off; can coexist with Hyprland installed for SDDM's session picker. |
 | `custom.desktop.greetd` | `enable`, `command`, `initialSessionCommand`, `user`. `command` defaults to `start-hyprland`; choose a different command explicitly for another session. With Hyprland and that default command, the boot auto-login defaults to starting locked. |
 | `custom.desktop.getty` | `enable`, `user`. `getty.enable` and `greetd.enable` cannot both be true. |
 | `custom.desktop.gaming` | `enable`, `user` install native gaming tools; `isolated.enable` independently enables Flatpak gaming; `arkServer.enable`/`user` and `factorioServer.enable`/`user` independently enable their on-demand servers. The existing ARK configuration is intentionally unchanged. |
 | `custom.desktop.media` | `enable`, `royalPresetProfile` (`calm`, `balanced`, `intense`; default `balanced`). The system value also selects the Home Manager visualizer preset. |
 | `custom.desktop.missnix` | `enable`, `musicDirs` (defaults to `[ "/home/<user>/music" ]`), `seedPaletteAccent` (default true), `timer.{enable,onCalendar,randomizedDelaySec,notifyNewReleases}` (defaults to daily `Persistent = true` user timer with Mako notifications on new drops). Installs the MissNix desktop GUI and runs its daily headless library scan + release check. |
 | `custom.desktop.planner` | `enable`, `serverDomain` (default `junixsrv.internal`), `vikunjaUrl`, `radicaleUrl`, `radicaleUser`, `radicaleCalendar`, `defaultProject`, `timezone`, `syncIntervalSec`, `autoDnd`, `credentialsFile`, `duxCalendar.enable` (default true). Enables the offline-first `plan` CLI/daemon, Gruvbox-themed Dux Calendar (`SUPER+C`, reminders delegated to `junix-plan-daemon`), Rofi Day Hub (`SUPER+A`), quick-capture (`SUPER+SHIFT+A`), upgraded `SUPER+T` HUD, and `hyprlock` Agenda Pill; see [Planner](planner.md). |
-| `custom.desktop` | Independent package/feature toggles: `browsers.enable`, `flexing.enable`, `messaging.enable`, `obs.enable`, `office.enable`, `sound.enable`, `tools.enable`, `vscode.enable`. Browser selection installs Zen via Home Manager and the other browsers system-wide. |
+| `custom.desktop` | Independent package/feature toggles: `browsers.enable`, `flexing.enable`, `messaging.enable`, `obs.enable`, `office.enable`, `sound.enable`, `tools.enable`, `vscode.enable`. Browser selection installs the other browsers system-wide and defaults Zen on via Home Manager unless a host sets `programs.zen-browser.enable = false` (as `portals` does). |
 | `custom.hardware.amdgpu` | `enable` for OpenCL; `lact.enable` independently enables the LACT daemon. |
 | `custom.hardware` | `bluetooth.enable`; `xbox-controller.enable`, `xbox-controller.disableLed`. The LED rule is applied only while the controller feature is enabled. |
 | `custom.services.ai` | `enable`, `user`, `secretsFile`, `geminiKeyCount` (positive, default 10), `litellm.{enable,host,port}` (defaults to `127.0.0.1:4000`), `tavily.enable`, `mcp.enable` (defaults to `enable && custom.desktop.enable`). Rotates Gemini 4 Hydrogen, 3.8 Flash fallback, and 3.5 Flash-Lite keys via LiteLLM while installing desktop MCP servers only on graphical hosts. |
 | `custom.services.backup` | `enable`, `mountPoint`, `deviceUuid`, `repoName`, `startAt`, `autoTriggerOnPlug`. An enabled backup requires `deviceUuid`. |
-| `custom.services.buildServer` | `enable`, `openFirewall`, `authorizedKeys`, `nightly.enable` (default true), `nightly.dates`, `nightly.hosts`, `nightly.extraDeployKeys`, `nightly.notify.enable` (default false). Nightly, deploy-key and notification settings take effect only when the build server and nightly updates are enabled. Authorized build keys grant highly privileged access. |
+| `custom.services.buildServer` | `enable`, `openFirewall`, `authorizedKeys`, `nightly.enable` (default true), `nightly.dates`, `nightly.hosts` (defaults to `allHosts` from `flake.nix`'s `hostModuleLists`), `nightly.extraDeployKeys`, `nightly.notify.enable` (default false). Nightly, deploy-key and notification settings take effect only when the build server and nightly updates are enabled. Authorized build keys grant highly privileged access. |
 | `custom.services.hotspot` | `enable`, `wifiInterface`, `ethernetInterface`, `ssid`, `password`, `passwordFile`. An enabled hotspot needs both interfaces and a password or password file; prefer a sops-backed `passwordFile`. |
 | `custom.services.hermes` | `enable`, `package`, `environmentFile`, `useSopsSecret`, `llm.{baseUrl,primaryModel,fallbackModel,auxiliaryModel,contextLength}`, `searx.{enable,port,environmentFile}`, `ssh.{enable,host,port,user,remoteCwd,privateKeyFile,timeout}`, `matrix.{enable,homeserverUrl,botLocalpart,allowedUsers,deviceId,e2eeMode,autoThread,dmAutoThread}`, `web.keylessFallback`. Runs Hermes Agent wired to LiteLLM, loopback SearXNG + Tavily, encrypted Matrix (`e2eeMode = "required"`), and the sibling Ubuntu 26.04 `hermes-box` SSH sandbox; see [Hermes Agent](hermes.md). |
 | `custom.services.immich` | `enable`, `openFirewall`, `host`, `mediaLocation`. |
@@ -57,7 +60,8 @@ to that value.
 
 ### Desktop and Wayland defaults
 
-- `custom.desktop.wayland.enable` defaults to `custom.desktop.hyprland.enable`.
+- `custom.desktop.wayland.enable` defaults to
+  `custom.desktop.hyprland.enable || custom.desktop.plasma.enable`.
 - `custom.desktop.enable` defaults to `custom.desktop.wayland.enable`.
 - `custom.desktop.fonts.enable` defaults to `custom.desktop.enable`.
 
@@ -65,16 +69,23 @@ These are defaults, not forced parent dependencies. Explicit settings override
 them independently. For example, an X11 session can set
 `custom.desktop.enable = true` without enabling Wayland; another compatible
 Wayland compositor can set `custom.desktop.wayland.enable = true` without
-Hyprland. These options do not install or select an alternative compositor or
-session manager. For a non-Hyprland greetd session, set `greetd.command` too.
+Hyprland. Apart from `hyprland` and `plasma`, these baseline options do not
+install or select a compositor or session manager. For a non-Hyprland greetd
+session, set `greetd.command` too.
 The baseline does not enable XDG portals on its own. Hyprland enables its own
-backend and uses the portal for `xdg-open`; other sessions that need portals
-must supply a backend and select it in their session configuration.
+backend and Plasma 6 enables `xdg-desktop-portal-kde`; both use the portal for
+`xdg-open`. Other sessions that need portals must supply a backend and select
+it in their session configuration.
 
-The shared desktop baseline supplies fonts, GTK/Qt styling, Kitty, rofi,
-Xcursor and failure-notification templates. The session still needs a
-notification daemon. The Wayland baseline supplies Wayland tools and mako;
-mako requires compositor support for layer-shell. Hyprland's own
+The shared desktop baseline supplies fonts, GTK styling, Kitty, rofi, Xcursor
+and failure-notification templates. The Wayland baseline supplies Wayland tools
+and mako; mako requires compositor support for layer-shell and is automatically
+disabled when `custom.desktop.plasma.enable` is set, because Plasma provides
+its own notification server. Home Manager `qt` (qtct/Fusion) is likewise
+disabled on Plasma so Qt apps use Plasma's `kde` platform theme. Hosts opting
+into `modules/plasma` get `plasma-manager` (`overrideConfig = false`
+by default, Gruvbox icon/Rose Pine cursor follow the shared theme, German XKB,
+and EasyEffects XDG autostart when sound is enabled). Hyprland's own
 configuration, Hyprcursor, layer blur, lock/idle/screenshot integration and
 monitor rendering remain Hyprland-specific. Explicitly disabling a baseline
 while enabling Hyprland is allowed, but the host then owns the missing pieces.
@@ -116,7 +127,7 @@ while their own explicit options still apply.
 | Prefix | Options and behavior |
 | --- | --- |
 | `custom.theme` | `palette` follows the NixOS palette by default, or the bundled palette standalone. An explicit Home Manager override affects that user's programs only, not system Nixvim or console colors. |
-| `custom.theme.wallpaper` | `path` (nullable string), `backend` (`hyprpaper` or `mpvpaper`, default `hyprpaper`). `hyprpaper` requires Hyprland; `mpvpaper` runs on compatible layer-shell Wayland compositors, with Hyprland-only autopause. A null path disables both. |
+| `custom.theme.wallpaper` | `path` (nullable string), `backend` (`hyprpaper` or `mpvpaper`, default `hyprpaper`). `hyprpaper` requires Hyprland; `mpvpaper` runs on compatible layer-shell Wayland compositors, with Hyprland-only autopause. A null path disables both. Ignored with an evaluation warning on KDE Plasma, where `programs.plasma.workspace.wallpaper` owns the wallpaper instead. |
 | `custom.audio.virtualSurround` | `enable` defaults false; this is an independent Home Manager option. |
 | `custom.desktop.media` | `royalPresetProfile` defaults to `balanced`. Integrated NixOS uses the **system** option and media toggle instead; the Home Manager value is for standalone use. |
 | `custom.desktop.missnix` | Standalone Home Manager defaults (`enable` false, `musicDirs`, `seedPaletteAccent`, `timer.{enable,onCalendar,randomizedDelaySec,notifyNewReleases}`). Integrated NixOS uses the **system** `custom.desktop.missnix` options instead. |

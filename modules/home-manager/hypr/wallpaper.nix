@@ -17,6 +17,8 @@ let
     if osConfig != null then (osConfig.custom.desktop.wayland.enable or false) else true;
   hyprlandEnabled =
     if osConfig != null then (osConfig.custom.desktop.hyprland.enable or false) else true;
+  plasmaEnabled =
+    if osConfig != null then (osConfig.custom.desktop.plasma.enable or false) else false;
 
   # Binary references using Nix Best Practices
   hyprctl = getExe' pkgs.hyprland "hyprctl";
@@ -55,104 +57,110 @@ in
     };
   };
 
-  config = mkIf (cfg.path != null) (mkMerge [
-
-    # 1. Hyprpaper (Static / Laptop)
-    (mkIf (hyprlandEnabled && cfg.backend == "hyprpaper") {
-      services.hyprpaper = {
-        enable = true;
-        settings = {
-          splash = false;
-          ipc = "on";
-          preload = [ "${cfg.path}" ];
-          wallpaper = [
-            {
-              monitor = "";
-              path = "${cfg.path}";
-            }
-          ];
+  config = mkMerge [
+    {
+      warnings =
+        optional (cfg.path != null && plasmaEnabled)
+          "custom.theme.wallpaper is ignored on KDE Plasma; set programs.plasma.workspace.wallpaper instead.";
+    }
+    (mkIf (cfg.path != null && !plasmaEnabled) (mkMerge [
+      # 1. Hyprpaper (Static / Laptop)
+      (mkIf (hyprlandEnabled && cfg.backend == "hyprpaper") {
+        services.hyprpaper = {
+          enable = true;
+          settings = {
+            splash = false;
+            ipc = "on";
+            preload = [ "${cfg.path}" ];
+            wallpaper = [
+              {
+                monitor = "";
+                path = "${cfg.path}";
+              }
+            ];
+          };
         };
-      };
-    })
+      })
 
-    # 2. Mpvpaper (Video / Desktop)
-    (mkIf (waylandEnabled && cfg.backend == "mpvpaper") {
-      systemd.user.services.mpvpaper = {
-        Unit = {
-          Description = "mpvpaper video wallpaper daemon";
-          # Desktop notification on failure (see notify-failure.nix)
-          OnFailure = [ "notify-failure@%N.service" ];
-          After = [ "graphical-session.target" ];
-          PartOf = [ "graphical-session.target" ];
-          ConditionPathExists = "${cfg.path}";
+      # 2. Mpvpaper (Video / Desktop)
+      (mkIf (waylandEnabled && cfg.backend == "mpvpaper") {
+        systemd.user.services.mpvpaper = {
+          Unit = {
+            Description = "mpvpaper video wallpaper daemon";
+            # Desktop notification on failure (see notify-failure.nix)
+            OnFailure = [ "notify-failure@%N.service" ];
+            After = [ "graphical-session.target" ];
+            PartOf = [ "graphical-session.target" ];
+            ConditionPathExists = "${cfg.path}";
+          };
+          Service = {
+            # Added quotes around the path for shell safety
+            ExecStart = "${mpvpaper} -o '${concatStringsSep " " mpvFlags}' '*' '${cfg.path}'";
+            Restart = "on-failure";
+          };
+          Install.WantedBy = [ "graphical-session.target" ];
         };
-        Service = {
-          # Added quotes around the path for shell safety
-          ExecStart = "${mpvpaper} -o '${concatStringsSep " " mpvFlags}' '*' '${cfg.path}'";
-          Restart = "on-failure";
-        };
-        Install.WantedBy = [ "graphical-session.target" ];
-      };
 
-      systemd.user.services.mpvpaper-autopause = mkIf hyprlandEnabled {
-        Unit = {
-          Description = "Instant event-based auto-pause for mpvpaper";
-          After = [
-            "graphical-session.target"
-            "mpvpaper.service"
-          ];
-          PartOf = [ "mpvpaper.service" ];
-        };
-        Service = {
-          ExecStart = pkgs.writeShellScript "mpvpaper-autopause" ''
-            LAST_STATE="unknown"
-            MPV_SOCK="${mpvSocket}"
+        systemd.user.services.mpvpaper-autopause = mkIf hyprlandEnabled {
+          Unit = {
+            Description = "Instant event-based auto-pause for mpvpaper";
+            After = [
+              "graphical-session.target"
+              "mpvpaper.service"
+            ];
+            PartOf = [ "mpvpaper.service" ];
+          };
+          Service = {
+            ExecStart = pkgs.writeShellScript "mpvpaper-autopause" ''
+              LAST_STATE="unknown"
+              MPV_SOCK="${mpvSocket}"
 
-            # Ensure the cache directory exists so mpv can create the socket
-            mkdir -p "$(dirname "$MPV_SOCK")"
+              # Ensure the cache directory exists so mpv can create the socket
+              mkdir -p "$(dirname "$MPV_SOCK")"
 
-            update_state() {
-              if [ ! -S "$MPV_SOCK" ]; then return; fi
+              update_state() {
+                if [ ! -S "$MPV_SOCK" ]; then return; fi
 
-              WINDOWS=$(${hyprctl} activeworkspace -j | ${jq} '.windows')
+                WINDOWS=$(${hyprctl} activeworkspace -j | ${jq} '.windows')
 
-              if [ "$WINDOWS" -gt 0 ] && [ "$LAST_STATE" != "paused" ]; then
-                echo '{"command": ["set_property", "pause", true]}' | ${socat} - UNIX-CONNECT:"$MPV_SOCK" >/dev/null 2>&1 || true
-                LAST_STATE="paused"
-              elif [ "$WINDOWS" -eq 0 ] && [ "$LAST_STATE" != "playing" ]; then
-                echo '{"command": ["set_property", "pause", false]}' | ${socat} - UNIX-CONNECT:"$MPV_SOCK" >/dev/null 2>&1 || true
-                LAST_STATE="playing"
-              fi
-            }
+                if [ "$WINDOWS" -gt 0 ] && [ "$LAST_STATE" != "paused" ]; then
+                  echo '{"command": ["set_property", "pause", true]}' | ${socat} - UNIX-CONNECT:"$MPV_SOCK" >/dev/null 2>&1 || true
+                  LAST_STATE="paused"
+                elif [ "$WINDOWS" -eq 0 ] && [ "$LAST_STATE" != "playing" ]; then
+                  echo '{"command": ["set_property", "pause", false]}' | ${socat} - UNIX-CONNECT:"$MPV_SOCK" >/dev/null 2>&1 || true
+                  LAST_STATE="playing"
+                fi
+              }
 
-            while true; do
-              HYPR_SIG=$(ls -t "$XDG_RUNTIME_DIR/hypr/" 2>/dev/null | head -n 1)
-              HYPR_SOCKET="$XDG_RUNTIME_DIR/hypr/$HYPR_SIG/.socket2.sock"
+              while true; do
+                HYPR_SIG=$(ls -t "$XDG_RUNTIME_DIR/hypr/" 2>/dev/null | head -n 1)
+                HYPR_SOCKET="$XDG_RUNTIME_DIR/hypr/$HYPR_SIG/.socket2.sock"
 
-              if [ ! -S "$HYPR_SOCKET" ] || [ ! -S "$MPV_SOCK" ]; then
-                sleep 2
-                continue
-              fi
+                if [ ! -S "$HYPR_SOCKET" ] || [ ! -S "$MPV_SOCK" ]; then
+                  sleep 2
+                  continue
+                fi
 
-              update_state
+                update_state
 
-              # Listen to Hyprland events
-              ${socat} -u UNIX-CONNECT:"$HYPR_SOCKET" - | while read -r line; do
-                case "$line" in
-                  openwindow*|closewindow*|workspace*|movewindow*)
-                    update_state
-                    ;;
-                esac
+                # Listen to Hyprland events
+                ${socat} -u UNIX-CONNECT:"$HYPR_SOCKET" - | while read -r line; do
+                  case "$line" in
+                    openwindow*|closewindow*|workspace*|movewindow*)
+                      update_state
+                      ;;
+                  esac
+                done
+
+                sleep 1
               done
-
-              sleep 1
-            done
-          '';
-          Restart = "always";
-          RestartSec = "3";
+            '';
+            Restart = "always";
+            RestartSec = "3";
+          };
+          Install.WantedBy = [ "graphical-session.target" ];
         };
-        Install.WantedBy = [ "graphical-session.target" ];
-      };
-    })
-  ]);
+      })
+    ]))
+  ];
 }

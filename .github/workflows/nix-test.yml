@@ -52,7 +52,8 @@ jobs:
           # Separate evaluations avoid retaining every host/module graph at once.
           for check in custom-scripts nightly-runtime remote-builder-mdns portal-status \
             plan-engine container-options remote-builder-options build-server-options \
-            desktop-options tailscale-options syncthing-options navidrome-options \
+            auto-upgrade-options desktop-options plasma-options \
+            tailscale-options syncthing-options navidrome-options \
             portal-options planner-options missnix-options hermes-options standalone-home theme-options \
             zen-options without-userns-filter; do
             nix build ".#checks.x86_64-linux.$check" --no-link
@@ -66,6 +67,9 @@ jobs:
 
       - name: Evaluate junixsrv
         run: nix eval .#nixosConfigurations.junixsrv.config.system.build.toplevel.drvPath --show-trace
+
+      - name: Evaluate portals
+        run: nix eval .#nixosConfigurations.portals.config.system.build.toplevel.drvPath --show-trace
 
       - name: Evaluate junixsrv container tarball
         run: nix eval .#nixosConfigurations.junixsrv.config.system.build.tarball.drvPath --show-trace

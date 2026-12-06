@@ -7,6 +7,9 @@
 }:
 let
   desktopEnabled = if osConfig != null then (osConfig.custom.desktop.enable or false) else true;
+  # Plasma styles Qt via its native kde platform theme, not qtct/Fusion.
+  plasmaEnabled =
+    if osConfig != null then (osConfig.custom.desktop.plasma.enable or false) else false;
   p = config.custom.theme.palette;
   inherit (import ../theme/lib.nix { inherit lib; }) hex;
 
@@ -93,7 +96,7 @@ let
     };
   };
 in
-lib.mkIf desktopEnabled {
+lib.mkIf (desktopEnabled && !plasmaEnabled) {
   qt = {
     # mkDefault, so a host can still turn Qt theming off entirely
     enable = lib.mkDefault true;

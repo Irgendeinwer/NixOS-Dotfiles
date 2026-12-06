@@ -44,6 +44,14 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    plasma-manager = {
+      url = "github:nix-community/plasma-manager";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        home-manager.follows = "home-manager";
+      };
+    };
+
     hermes-agent = {
       url = "github:NousResearch/hermes-agent";
       inputs = {
@@ -123,12 +131,45 @@
       pkgs = nixpkgs.legacyPackages.${system};
       customScripts = import ./pkgs/scripts { inherit pkgs; };
 
+      # Also feeds junixsrv's nightly pre-builds via allHosts.
+      hostModuleLists = {
+        junixos = [
+          inputs.disko.nixosModules.disko
+          ./hosts/junixos/disk-config.nix
+          ./hosts/junixos/configuration.nix
+          nixos-hardware.nixosModules.common-cpu-intel-cpu-only
+          nixos-hardware.nixosModules.common-pc-ssd
+        ];
+
+        junixbook = [
+          ./hosts/junixbook/configuration.nix
+          nixos-hardware.nixosModules.common-cpu-intel
+          nixos-hardware.nixosModules.common-pc-ssd
+          nixos-hardware.nixosModules.common-pc-laptop # TLP power management
+        ];
+
+        junixsrv = [
+          ./hosts/junixsrv/configuration.nix
+        ];
+
+        portals = [
+          inputs.disko.nixosModules.disko
+          ./hosts/portals/disk-config.nix
+          ./hosts/portals/configuration.nix
+          nixos-hardware.nixosModules.common-pc-ssd
+          nixos-hardware.nixosModules.common-gpu-amd
+        ];
+      };
+
       # Keep host-specific modules explicit, while sharing the integrations
       # and Home Manager setup that every host needs.
       mkHost =
         name: hostModules:
         nixpkgs.lib.nixosSystem {
-          specialArgs = { inherit inputs; };
+          specialArgs = {
+            inherit inputs;
+            allHosts = builtins.attrNames hostModuleLists;
+          };
           modules = [
             { nixpkgs.overlays = myOverlays ++ missnixOverlays ++ privateOverlays; }
           ]
@@ -237,6 +278,21 @@
           sopsModule = inputs.sops-nix.nixosModules.sops;
         };
 
+        auto-upgrade-options = import ./tests/auto-upgrade-options.nix {
+          inherit nixpkgs pkgs system;
+          sopsModule = inputs.sops-nix.nixosModules.sops;
+        };
+
+        plasma-options = import ./tests/plasma-options.nix {
+          inherit
+            inputs
+            nixpkgs
+            pkgs
+            system
+            ;
+          sopsModule = inputs.sops-nix.nixosModules.sops;
+        };
+
         desktop-options = import ./tests/desktop-options.nix {
           inherit nixpkgs pkgs self;
           sopsModule = inputs.sops-nix.nixosModules.sops;
@@ -276,25 +332,6 @@
         '';
       };
 
-      nixosConfigurations = {
-        junixos = mkHost "junixos" [
-          inputs.disko.nixosModules.disko
-          ./hosts/junixos/disk-config.nix
-          ./hosts/junixos/configuration.nix
-          nixos-hardware.nixosModules.common-cpu-intel-cpu-only
-          nixos-hardware.nixosModules.common-pc-ssd
-        ];
-
-        junixbook = mkHost "junixbook" [
-          ./hosts/junixbook/configuration.nix
-          nixos-hardware.nixosModules.common-cpu-intel
-          nixos-hardware.nixosModules.common-pc-ssd
-          nixos-hardware.nixosModules.common-pc-laptop # TLP power management
-        ];
-
-        junixsrv = mkHost "junixsrv" [
-          ./hosts/junixsrv/configuration.nix
-        ];
-      };
+      nixosConfigurations = lib.mapAttrs mkHost hostModuleLists;
     };
 }

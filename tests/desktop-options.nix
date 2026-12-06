@@ -71,6 +71,10 @@ let
               type = types.listOf types.attrs;
               default = [ ];
             };
+            warnings = mkOption {
+              type = types.listOf types.str;
+              default = [ ];
+            };
             gtk = {
               enable = mkEnableOption "GTK";
               iconTheme = mkOption {
@@ -127,6 +131,18 @@ let
   hyprHome = home hypr { };
   optOutHome = home desktopOptOut { };
   standaloneHome = home null { };
+  plasmaHome = home {
+    custom = {
+      desktop = {
+        enable = true;
+        wayland.enable = true;
+        hyprland.enable = false;
+        plasma.enable = true;
+      };
+    };
+  } {
+    custom.theme.wallpaper.path = "/tmp/test-wallpaper.jpg";
+  };
 
   # Exercise the real NixOS base and portal modules, not just the desktop
   # toggle declarations. i3 does not automatically provide a portal backend.
@@ -249,6 +265,8 @@ in
 assert builtins.elem ../modules/nixos/hypr.nix systemModules;
 assert builtins.elem ../modules/nixos/pkgs/browsers.nix systemModules;
 assert builtins.elem ../modules/home-manager/hypr/hyprland.nix userModules;
+assert builtins.elem ../modules/nixos/plasma.nix systemModules;
+assert !(builtins.elem ../modules/plasma/default.nix userModules);
 assert !(builtins.elem ../modules/home-manager/default.nix userModules);
 assert lib.all (path: builtins.baseNameOf path != "default.nix") (systemModules ++ userModules);
 assert !headless.custom.desktop.enable && !headless.custom.desktop.wayland.enable;
@@ -287,6 +305,12 @@ assert waylandHome.systemd.user.services ? mpvpaper;
 assert !(waylandHome.systemd.user.services ? mpvpaper-autopause);
 assert hyprHome.gtk.gtk3.extraConfig.gtk-decoration-layout == ":";
 assert hyprHome.home.pointerCursor.hyprcursor.enable && hyprHome.services.mako.enable;
+assert plasmaHome.gtk.enable && !plasmaHome.qt.enable && !plasmaHome.services.mako.enable;
+assert !(plasmaHome.gtk.gtk3.extraConfig ? gtk-decoration-layout);
+assert !plasmaHome.home.pointerCursor.hyprcursor.enable;
+assert !(plasmaHome.systemd.user.services ? mpvpaper);
+assert
+  lib.any (lib.hasInfix "custom.theme.wallpaper is ignored on KDE Plasma") plasmaHome.warnings;
 assert
   standaloneHome.gtk.enable && standaloneHome.qt.enable && standaloneHome.programs.kitty.enable;
 assert standaloneHome.programs.rofi.enable && standaloneHome.services.mako.enable;

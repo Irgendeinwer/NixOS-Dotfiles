@@ -38,6 +38,10 @@ Not covered:
 - **junixbook has no backup job.** Its age key, `/etc/ssh`, Syncthing
   identity and browser profile exist only on the laptop unless copied
   somewhere safe by hand. Firefox Sync is not a full profile backup.
+- **portals has no backup job either.** Browser profiles, game saves not
+  synced by Steam/Lutris/Heroic, and `/etc/ssh` live only on its Btrfs disk;
+  sops secrets and the user SSH key re-materialize from `secrets/` after
+  rekeying. Install and disk recovery steps are in [portals](portals.md).
 - Service state under `/var/lib` (Immich and Jellyfin databases on `junixos`,
   and Navidrome's `/var/lib/navidrome` database on `junixsrv`). The underlying
   media files on `junixos` are covered, the databases are not.
@@ -92,7 +96,9 @@ in `hosts/junixbook/disk-config.nix`.
 The same rekey and enrollment steps apply when replacing either
 machine: add the new host key to `.sops.yaml`, run `sops updatekeys`
 on the affected files, and remove the old host anchor once the machine
-is gone for good.
+is gone for good. For `portals` (unencrypted Btrfs, no Secure Boot, pre-seeded
+host key + `nixos-anywhere --extra-files`, read-only deploy keys in
+`secrets/portals.yaml`), follow [portals](portals.md#first-installation).
 
 ## Reinstalling junixsrv
 
@@ -265,6 +271,20 @@ nixpkgs update was available.
    The first real report then arrives after the next 02:15 run. A switch that
    precedes step 2 fails in `sops-install-secrets` because the key does not
    exist yet.
+
+## Client auto-updates (`custom.system.autoUpgrade`)
+
+`junixsrv` activates itself at the end of its verified nightly run. Client
+hosts such as `portals` instead enable `custom.system.autoUpgrade`: at `06:45`
+local time they run `nixos-rebuild boot` against the pushed `main` commit's
+`flake.lock` (`upgrade = false`), staging the tested generation for the next
+reboot without restarting a running desktop session (`allowReboot = false`).
+Private inputs authenticate through read-only deploy keys in
+`secrets/<hostName>.yaml` (`wallpaper_deploy_key` and `nix_private_deploy_key`
+by default). If a client misses a run because it was powered off,
+`persistent = true` runs it after the next boot. See
+[portals — Updates and rebuilds](portals.md#updates-and-rebuilds) for secret
+layout and troubleshooting.
 
 GC-root promotion replaces host links individually, not as a single transaction.
 If a run is interrupted, the cache can temporarily retain a mixture of old and

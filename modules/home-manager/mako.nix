@@ -7,9 +7,12 @@
 let
   waylandEnabled =
     if osConfig != null then (osConfig.custom.desktop.wayland.enable or false) else true;
+  # Plasma runs its own org.freedesktop.Notifications daemon.
+  plasmaEnabled =
+    if osConfig != null then (osConfig.custom.desktop.plasma.enable or false) else false;
   p = config.custom.theme.palette;
 in
-lib.mkIf waylandEnabled {
+lib.mkIf (waylandEnabled && !plasmaEnabled) {
   # Declarative notification daemon, themed from custom.theme.palette.
   # Started on demand via D-Bus activation.
   services.mako = {

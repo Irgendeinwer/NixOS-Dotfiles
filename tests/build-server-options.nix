@@ -11,9 +11,11 @@ let
       nightly,
       notify,
       extraDeployKeys ? { },
+      allHosts ? null,
     }:
     nixpkgs.lib.nixosSystem {
       inherit system;
+      specialArgs = { inherit allHosts; };
       modules = [
         sopsModule
         ../modules/nixos/container.nix
@@ -63,6 +65,17 @@ let
     notify = false;
     extraDeployKeys."Irgendeinwer/nix-private.git" = "nix_private_deploy_key";
   };
+  allFlakeHosts = evalBuildServer {
+    enable = true;
+    nightly = true;
+    notify = false;
+    allHosts = [
+      "junixbook"
+      "junixos"
+      "junixsrv"
+      "portals"
+    ];
+  };
   hasFailedAssertion =
     prefix: cfg:
     nixpkgs.lib.any (a: !a.assertion && nixpkgs.lib.hasPrefix prefix a.message) cfg.assertions;
@@ -70,6 +83,17 @@ let
   privateSecret = "nix_nightly_deploy_Irgendeinwer_nix_private";
   statusRule = "d /var/lib/nix-nightly-status 0755 root root -";
 in
+assert notifyDisabled.config.custom.services.buildServer.nightly.hosts == [
+  "junixsrv"
+  "junixbook"
+  "junixos"
+];
+assert allFlakeHosts.config.custom.services.buildServer.nightly.hosts == [
+  "junixbook"
+  "junixos"
+  "junixsrv"
+  "portals"
+];
 assert !(builtins.hasAttr "nix_nightly_webhook" disabled.config.sops.secrets);
 assert !(builtins.hasAttr "nix_nightly_ssh_key" disabled.config.sops.secrets);
 assert !(builtins.hasAttr privateSecret disabled.config.sops.secrets);
@@ -98,8 +122,15 @@ assert
   notifyEnabled.config.systemd.services.nix-nightly-update.serviceConfig.StateDirectoryMode == "0700";
 let
   execStart = notifyEnabled.config.systemd.services.nix-nightly-update.serviceConfig.ExecStart;
+  allHostsExecStart =
+    allFlakeHosts.config.systemd.services.nix-nightly-update.serviceConfig.ExecStart;
+  defaultScript = builtins.readFile "${execStart}";
+  allHostsScript = builtins.readFile "${allHostsExecStart}";
 in
+assert nixpkgs.lib.hasInfix "hosts=('junixsrv' 'junixbook' 'junixos')" defaultScript;
+assert nixpkgs.lib.hasInfix "hosts=('junixbook' 'junixos' 'junixsrv' 'portals')" allHostsScript;
 pkgs.runCommand "build-server-option-combinations" { } ''
   test -x ${execStart}
+  test -x ${allHostsExecStart}
   mkdir -p "$out"
 ''

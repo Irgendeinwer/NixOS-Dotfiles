@@ -6,20 +6,22 @@ desktop and user environment.
 
 ## Hosts
 
-| Host        | Role    |
-| :---------- | :------ |
-| `junixos`   | Desktop |
-| `junixbook` | Laptop  |
-| `junixsrv`  | Server  |
+| Host |
+| :--- |
+| `junixos` |
+| `junixbook` |
+| `junixsrv` |
+| `portals` |
 
 Hosts contribute their hardware configuration and pick the features they
-use. Everything else is shared.
+use; `hostModuleLists` in `flake.nix` feeds `junixsrv`'s nightly pre-builds.
+Everything else is shared.
 
 ## Design
 
 - Most features are options under `custom.*` and default to off; a few
-  tools default on, and desktop/Wayland defaults follow Hyprland. A shared
-  baseline (`modules/nixos/base.nix`) always applies. See the
+  tools default on, and desktop/Wayland defaults follow Hyprland or KDE Plasma.
+  A shared baseline (`modules/nixos/base.nix`) always applies. See the
   [options and scope guide](docs/options.md).
 - Modules are auto-imported by directory scan, so a new module needs no
   import list and must be safe to import on every host. Shared helpers live
@@ -59,7 +61,7 @@ back it up and follow the relevant guide in `docs/`.
 ```bash
 git clone <repo-url> ~/dotfiles
 cd ~/dotfiles
-sudo nixos-rebuild switch --flake .#junixos    # or .#junixbook
+sudo nixos-rebuild switch --flake .#junixos    # or .#junixbook / .#portals
 nix fmt                                        # format all Nix files
 ```
 
@@ -75,5 +77,6 @@ Evaluating the flake needs SSH access to the private `wallpaper` and
 - [Tailscale](docs/tailscale.md) — private access to `junixsrv` on the LAN and remotely.
 - [Server portal & PKI](docs/portal.md) — HTTPS overview dashboard, custom scripts and private Root CA.
 - [Planner & Day Engine](docs/planner.md) — Vikunja, Radicale CalDAV and barless Hyprland planner HUD.
+- [portals](docs/portals.md) — install, 4K scaling, media clients and boot-staged updates.
 - [Recovery](docs/recovery.md) — reinstall and recovery steps.
 - [Agent guide](AGENTS.md) — repository-specific guidance for coding agents.

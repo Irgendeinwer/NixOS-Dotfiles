@@ -1,0 +1,174 @@
+# portals
+
+Install, display and update runbook for `portals` (KDE Plasma 6 on Wayland,
+unencrypted Btrfs via disko, key-only SSH on `portals.local`, boot-staged
+updates from `main`). Feature selection lives in `hosts/portals/`.
+
+`plasma-manager` runs with `overrideConfig = false`: declared settings
+(wallpaper, no idle lock/blank/suspend) are applied while other changes made
+in System Settings survive rebuilds. Zen Browser is not managed by Nix here.
+
+## First installation
+
+### 1. Set the disk and pre-generate the host key
+
+On any machine with `nix` (e.g. `junixos` or the installer):
+
+```bash
+# Pick the real disk from `ls -l /dev/disk/by-id/` in the installer and replace
+# `/dev/disk/by-id/nvme-CHANGE-ME` in hosts/portals/disk-config.nix.
+
+# Pre-generate an ed25519 host key so sops works on the very first boot.
+install -d -m 0700 /tmp/portals-install/etc/ssh
+ssh-keygen -t ed25519 -N "" -C "root@portals" \
+  -f /tmp/portals-install/etc/ssh/ssh_host_ed25519_key
+nix run nixpkgs#ssh-to-age < /tmp/portals-install/etc/ssh/ssh_host_ed25519_key.pub
+```
+
+Put that `age1...` key in `.sops.yaml`:
+
+- replace `# - &host_portals age1...` with `- &host_portals age1...`
+- uncomment `# - *host_portals` under `secrets/common\.yaml$` and
+  `secrets/portals\.yaml$` (and optionally `secrets/users/[^/]+\.yaml$`; Home
+  Manager sops uses the user's own age key copied below).
+
+On a machine holding your user age key (`~/.config/sops/age/keys.txt`):
+
+```bash
+sops updatekeys secrets/common.yaml
+```
+
+### 2. Prepare `secrets/portals.yaml` (auto-updates)
+
+`custom.system.autoUpgrade` reads read-only GitHub deploy keys so root can
+fetch the private `wallpaper` and `nix-private` flake inputs without an SSH
+agent. Reuse the same read-only deploy keys configured for CI/junixsrv (or
+create dedicated ones under each repo's *Settings → Deploy keys*, read-only):
+
+```bash
+sops secrets/portals.yaml
+```
+
+```yaml
+wallpaper_deploy_key: |
+  -----BEGIN OPENSSH PRIVATE KEY-----
+  ...read-only deploy key for Irgendeinwer/wallpaper...
+  -----END OPENSSH PRIVATE KEY-----
+nix_private_deploy_key: |
+  -----BEGIN OPENSSH PRIVATE KEY-----
+  ...read-only deploy key for Irgendeinwer/nix-private...
+  -----END OPENSSH PRIVATE KEY-----
+```
+
+Until `secrets/portals.yaml` exists, evaluation emits a warning and leaves
+`system.autoUpgrade.enable = false` so first boot never fails on missing keys.
+Once the file exists, root gets `auto_upgrade_Irgendeinwer_wallpaper` and
+`auto_upgrade_Irgendeinwer_nix_private` (`0400`), `nixos-upgrade` rewrites each
+repo to its own SSH host alias, and the `preStart` guard fails cleanly with a
+journal message if either key is empty or not yet decryptable.
+
+Also copy your user age key into the staging tree for Home Manager sops
+(`user_ssh_key` -> `~/.ssh/id_ed25519`) before installing:
+
+```bash
+install -d -m 0700 /tmp/portals-install/home/irgendeinwer/.config/sops/age
+install -m 0600 ~/.config/sops/age/keys.txt \
+  /tmp/portals-install/home/irgendeinwer/.config/sops/age/keys.txt
+```
+
+Commit and push so remote evaluation sees the disk ID, `.sops.yaml` and
+rekeyed secrets.
+
+### 3. Install from the NixOS installer with nixos-anywhere
+
+Boot the NixOS installer on `portals`, set a temporary password (`passwd`) or
+SSH key so it is reachable, then run from a machine that can read the private
+flake inputs (private repos cannot be fetched from an unauthenticated installer
+without copying keys, so build locally):
+
+```bash
+nix run github:nix-community/nixos-anywhere -- \
+  --flake .#portals \
+  --target-host nixos@<installer-ip> \
+  --build-on local \
+  --extra-files /tmp/portals-install \
+  --chown /home/irgendeinwer 1000:100
+```
+
+`--build-on local` also lets `portals` substitute most of its closure from
+`junixsrv.local`'s Harmonia cache once `common.yaml` decrypts.
+
+After installation, on `portals` generate the real hardware configuration and
+strip disko-managed mounts before replacing
+`hosts/portals/hardware-configuration.nix`:
+
+```bash
+sudo nixos-generate-config --root / --show-hardware-config > /tmp/hw.nix
+# Delete all fileSystems.* and swapDevices entries (disko owns them).
+# Keep hardware.cpu.{intel,amd}.updateMicrocode and boot.kernelModules, then
+# copy the result into hosts/portals/hardware-configuration.nix.
+```
+
+## 4K TV display and 150% scale
+
+Plasma 6 Wayland stores scale per output in `~/.config/kwinoutputconfig.json`,
+keyed by the TV's EDID identifier/hash (connector name alone is not enough for
+KWin to match an unknown TV).
+
+1. On first login with the TV attached, open **System Settings → Display &
+   Monitor**, set **3840 × 2160**, **60 Hz** (or the TV's preferred rate) and
+   **Scale: 150%**, then Apply.
+2. Leave it mutable, or optionally pin the tested file once the TV is in place:
+
+   ```bash
+   cp ~/.config/kwinoutputconfig.json ~/dotfiles/hosts/portals/kwinoutputconfig.json
+   ```
+
+   and in `hosts/portals/home.nix`:
+
+   ```nix
+   xdg.configFile."kwinoutputconfig.json".source = ./kwinoutputconfig.json;
+   ```
+
+   A Home Manager symlink is read-only; remove that line first if you swap TVs
+   or edit display settings in System Settings again.
+
+## Media clients
+
+- **Jellyfin:** open *Jellyfin Desktop* and add the server on `junixos`
+  (default port `8096`, e.g. `http://junixos.local:8096` or the LAN IP shown in
+  Jellyfin's dashboard; check `custom.services.jellyfin` on `junixos`).
+- **Music:** open *Feishin* and add `junixsrv`'s Navidrome server. On the LAN,
+  `custom.system.remoteBuilder.extraHostAliases` maps `music.junixsrv.internal`
+  to `junixsrv.local`, so `https://music.junixsrv.internal` (behind the
+  `junixsrv` portal, trusted via the local Root CA) or direct Navidrome
+  `:4533` if exposed works with your Navidrome username/password.
+
+## Updates and rebuilds
+
+`junixsrv`'s nightly job (02:15) updates `flake.lock`, pre-builds every host in
+`flake.nix`'s `hostModuleLists` (including `portals`), publishes to Harmonia and
+pushes `main`. `portals` then runs `nixos-upgrade.timer` daily at **06:45**
+(local time, up to 15 min random delay, `Persistent = true`) with:
+
+- `upgrade = false` — honours the exact `flake.lock` tested by `junixsrv`
+- `operation = "boot"` — builds and stages the next boot entry without
+  interrupting the running session
+- `allowReboot = false` — reboot manually
+
+Check status or trigger a run manually:
+
+```bash
+systemctl status nixos-upgrade.timer
+sudo systemctl start nixos-upgrade.service
+journalctl -u nixos-upgrade.service -n 80 --no-pager
+```
+
+Interactive rebuilds over SSH use the shared admin keys:
+
+```bash
+nh os switch ~/dotfiles -H portals --target-host root@portals.local
+```
+
+Reboot from the Plasma leave menu (or `systemctl reboot`) to enter a staged
+generation.

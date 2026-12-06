@@ -58,6 +58,9 @@ jobs:
       - name: Evaluate junixsrv
         run: nix eval .#nixosConfigurations.junixsrv.config.system.build.toplevel.drvPath --show-trace
 
+      - name: Evaluate portals
+        run: nix eval .#nixosConfigurations.portals.config.system.build.toplevel.drvPath --show-trace
+
       - name: Evaluate junixsrv container tarball
         run: nix eval .#nixosConfigurations.junixsrv.config.system.build.tarball.drvPath --show-trace
 

@@ -2,11 +2,14 @@
   config,
   lib,
   pkgs,
+  allHosts ? null,
   ...
 }:
 let
   cfg = config.custom.services.buildServer;
   sopsFile = ../../secrets + "/${config.networking.hostName}.yaml";
+  flakeGitSsh = import ../../lib/flake-git-ssh.nix { inherit lib; };
+  inherit (flakeGitSsh) validGithubRepo sanitizeRepoName;
 
   nightlyEnabled = cfg.enable && cfg.nightly.enable;
   notifyEnabled = nightlyEnabled && cfg.nightly.notify.enable;
@@ -28,10 +31,6 @@ let
     else
       "/run/secrets/nix_nightly_webhook";
   notifyEnabledStr = if notifyEnabled then "1" else "0";
-
-  validGithubRepo =
-    repo: builtins.match "[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+" repo != null && !(lib.hasSuffix ".git" repo);
-  sanitizeRepoName = repo: builtins.replaceStrings [ "/" "." "-" ] [ "_" "_" "_" ] repo;
 
   extraDeployEntries = lib.imap0 (
     i: repo:
@@ -56,44 +55,14 @@ let
   ]
   ++ extraDeployEntries;
 
-  mkSshHostBlock = host: keyPath: ''
-    Host ${host}
-      HostName github.com
-      User git
-      IdentityFile ${keyPath}
-      IdentitiesOnly yes
-      IdentityAgent none
-      BatchMode yes
-      StrictHostKeyChecking accept-new
-  '';
-
   flakeSshConfig = pkgs.writeText "nix-nightly-flake-ssh-config" (
-    lib.concatStringsSep "\n" (
-      (map (entry: mkSshHostBlock entry.alias entry.keyPath) allFlakeDeployEntries)
-      ++ [ (mkSshHostBlock "github.com" wallpaperSshKeyPath) ]
-    )
+    flakeGitSsh.mkSshConfig {
+      entries = allFlakeDeployEntries;
+      defaultKeyPath = wallpaperSshKeyPath;
+    }
   );
 
-  flakeGitRewritePairs = lib.concatMap (entry: [
-    {
-      key = "url.ssh://git@${entry.alias}/${entry.repo}.insteadOf";
-      value = "ssh://git@github.com/${entry.repo}";
-    }
-    {
-      key = "url.ssh://git@${entry.alias}/${entry.repo}.insteadOf";
-      value = "git@github.com:${entry.repo}";
-    }
-  ]) allFlakeDeployEntries;
-
-  flakeGitEnvAssignments = lib.concatStringsSep " " (
-    [ "GIT_CONFIG_COUNT=${lib.escapeShellArg (toString (builtins.length flakeGitRewritePairs))}" ]
-    ++ lib.concatLists (
-      lib.imap0 (i: pair: [
-        "GIT_CONFIG_KEY_${toString i}=${lib.escapeShellArg pair.key}"
-        "GIT_CONFIG_VALUE_${toString i}=${lib.escapeShellArg pair.value}"
-      ]) flakeGitRewritePairs
-    )
-  );
+  flakeGitEnvAssignments = flakeGitSsh.mkGitEnvShell allFlakeDeployEntries;
 
   nixBin = lib.getExe' config.nix.package.out "nix";
   nixStoreBin = lib.getExe' config.nix.package.out "nix-store";
@@ -290,12 +259,16 @@ in
 
       hosts = lib.mkOption {
         type = lib.types.listOf lib.types.str;
-        default = [
-          config.networking.hostName
-          "junixbook"
-          "junixos"
-        ];
-        defaultText = lib.literalExpression "[ config.networking.hostName \"junixbook\" \"junixos\" ]";
+        default =
+          if allHosts != null then
+            allHosts
+          else
+            [
+              config.networking.hostName
+              "junixbook"
+              "junixos"
+            ];
+        defaultText = lib.literalExpression "builtins.attrNames self.nixosConfigurations (allHosts from flake.nix)";
         description = "Flake nixosConfigurations to evaluate and pre-build into Harmonia each night.";
       };
 
