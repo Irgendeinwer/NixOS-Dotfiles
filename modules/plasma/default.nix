@@ -3,15 +3,19 @@
   config,
   inputs,
   lib,
+  options,
   osConfig ? null,
   pkgs,
   ...
 }:
 let
-  xkbLayout =
-    if osConfig != null then (osConfig.custom.desktop.plasma.xkbLayout or "de") else "de";
-  soundEnabled =
-    if osConfig != null then (osConfig.custom.desktop.sound.enable or false) else true;
+  xkbLayout = if osConfig != null then (osConfig.custom.desktop.plasma.xkbLayout or "de") else "de";
+  soundEnabled = if osConfig != null then (osConfig.custom.desktop.sound.enable or false) else true;
+  # home.pointerCursor is a submodule option whose `name` has no default, so
+  # `options.home.pointerCursor.name` does not exist and forcing `name` when
+  # hyprcursor.nix is off throws. Check definitions like HM's home-cursor.nix.
+  cursorDefined =
+    (options.home ? pointerCursor) && lib.any (def: def ? name) options.home.pointerCursor.definitions;
 in
 {
   imports = [ inputs.plasma-manager.homeModules.plasma-manager ];
@@ -36,12 +40,10 @@ in
       theme = lib.mkDefault "breeze-dark";
       colorScheme = lib.mkDefault "BreezeDark";
       widgetStyle = lib.mkDefault "breeze";
-      iconTheme =
-        lib.mkIf (config.gtk.iconTheme != null)
-          (lib.mkDefault config.gtk.iconTheme.name);
-      cursor = {
+      iconTheme = lib.mkIf (config.gtk.iconTheme != null) (lib.mkDefault config.gtk.iconTheme.name);
+      cursor = lib.mkIf cursorDefined {
         theme = lib.mkDefault config.home.pointerCursor.name;
-        size = lib.mkDefault config.home.pointerCursor.size;
+        size = lib.mkIf (config.home.pointerCursor.size > 0) (lib.mkDefault config.home.pointerCursor.size);
       };
       splashScreen.theme = lib.mkDefault "None";
     };
@@ -61,6 +63,7 @@ in
       Comment=Audio effects for PipeWire applications
       Exec=${lib.getExe pkgs.easyeffects} --gapplication-service
       Terminal=false
+      OnlyShowIn=KDE;
       X-KDE-StartupNotify=false
     '';
   };

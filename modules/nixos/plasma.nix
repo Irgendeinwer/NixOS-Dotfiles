@@ -8,16 +8,7 @@ let
 in
 {
   options.custom.desktop.plasma = {
-    enable = lib.mkEnableOption "KDE Plasma 6 desktop environment with SDDM";
-
-    wayland = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = ''
-        Use the Plasma Wayland session and KWin-driven Wayland SDDM greeter.
-        When false, enables Xserver and defaults to the Plasma X11 session.
-      '';
-    };
+    enable = lib.mkEnableOption "KDE Plasma 6 (Wayland) desktop environment with SDDM";
 
     xkbLayout = lib.mkOption {
       type = lib.types.str;
@@ -54,13 +45,11 @@ in
     services.desktopManager.plasma6.enable = true;
     environment.plasma6.excludePackages = cfg.excludePackages;
 
-    services.xserver = {
-      enable = lib.mkIf (!cfg.wayland) true;
-      xkb.layout = lib.mkDefault cfg.xkbLayout;
-    };
+    # SDDM's KWin greeter reads services.xserver.xkb even without Xorg.
+    services.xserver.xkb.layout = lib.mkDefault cfg.xkbLayout;
 
     services.displayManager = {
-      defaultSession = lib.mkDefault (if cfg.wayland then "plasma" else "plasmax11");
+      # Upstream plasma6.nix defaults defaultSession to "plasma".
       autoLogin = lib.mkIf cfg.autoLogin.enable {
         enable = true;
         user = cfg.autoLogin.user;
@@ -69,14 +58,14 @@ in
         enable = true;
         autoNumlock = lib.mkDefault true;
         wayland = {
-          enable = cfg.wayland;
-          compositor = lib.mkIf cfg.wayland "kwin";
+          enable = true;
+          compositor = "kwin";
         };
       };
     };
 
     # mkDefault avoids conflicting with hypr.nix when both sessions are installed.
-    environment.sessionVariables.NIXOS_OZONE_WL = lib.mkIf cfg.wayland (lib.mkDefault "1");
+    environment.sessionVariables.NIXOS_OZONE_WL = lib.mkDefault "1";
 
     xdg.portal.xdgOpenUsePortal = lib.mkDefault true;
   };

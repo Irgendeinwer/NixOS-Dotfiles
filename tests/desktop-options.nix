@@ -40,6 +40,7 @@ let
               type = types.str;
               default = "another-session";
             };
+            custom.desktop.plasma.enable = mkEnableOption "Plasma";
             custom.desktop.gaming.enable = mkEnableOption "native gaming";
             hardware.amdgpu.opencl.enable = mkEnableOption "OpenCL";
             services.lact.enable = mkEnableOption "LACT";
@@ -116,6 +117,13 @@ let
     custom.desktop.hyprland.enable = true;
     custom.desktop.enable = false;
   };
+  plasmaDefaults = system { custom.desktop.plasma.enable = true; };
+  plasmaWaylandOptOut = system {
+    custom.desktop = {
+      plasma.enable = true;
+      wayland.enable = false;
+    };
+  };
   # These names are nested for organization, not parent dependencies.
   independent = system {
     custom.desktop.gaming.isolated.enable = true;
@@ -131,18 +139,21 @@ let
   hyprHome = home hypr { };
   optOutHome = home desktopOptOut { };
   standaloneHome = home null { };
-  plasmaHome = home {
-    custom = {
-      desktop = {
-        enable = true;
-        wayland.enable = true;
-        hyprland.enable = false;
-        plasma.enable = true;
+  plasmaHome =
+    home
+      {
+        custom = {
+          desktop = {
+            enable = true;
+            wayland.enable = true;
+            hyprland.enable = false;
+            plasma.enable = true;
+          };
+        };
+      }
+      {
+        custom.theme.wallpaper.path = "/tmp/test-wallpaper.jpg";
       };
-    };
-  } {
-    custom.theme.wallpaper.path = "/tmp/test-wallpaper.jpg";
-  };
 
   # Exercise the real NixOS base and portal modules, not just the desktop
   # toggle declarations. i3 does not automatically provide a portal backend.
@@ -309,8 +320,7 @@ assert plasmaHome.gtk.enable && !plasmaHome.qt.enable && !plasmaHome.services.ma
 assert !(plasmaHome.gtk.gtk3.extraConfig ? gtk-decoration-layout);
 assert !plasmaHome.home.pointerCursor.hyprcursor.enable;
 assert !(plasmaHome.systemd.user.services ? mpvpaper);
-assert
-  lib.any (lib.hasInfix "custom.theme.wallpaper is ignored on KDE Plasma") plasmaHome.warnings;
+assert lib.any (lib.hasInfix "custom.theme.wallpaper is ignored on KDE Plasma") plasmaHome.warnings;
 assert
   standaloneHome.gtk.enable && standaloneHome.qt.enable && standaloneHome.programs.kitty.enable;
 assert standaloneHome.programs.rofi.enable && standaloneHome.services.mako.enable;
@@ -318,6 +328,11 @@ assert standaloneHome.home.pointerCursor.hyprcursor.enable;
 assert builtins.length standaloneHome.custom.theme.palette.ansi == 16;
 assert desktopOptOut.custom.desktop.hyprland.enable && !desktopOptOut.custom.desktop.enable;
 assert !desktopOptOut.custom.desktop.fonts.enable && !optOutHome.gtk.enable;
+assert plasmaDefaults.custom.desktop.enable && plasmaDefaults.custom.desktop.wayland.enable;
+assert plasmaDefaults.custom.desktop.fonts.enable;
+assert
+  !plasmaWaylandOptOut.custom.desktop.enable && !plasmaWaylandOptOut.custom.desktop.wayland.enable;
+assert !plasmaWaylandOptOut.custom.desktop.fonts.enable;
 assert !independent.custom.desktop.gaming.enable && independent.services.flatpak.enable;
 assert !independent.custom.hardware.amdgpu.enable && independent.services.lact.enable;
 assert isValid validMonitors;
