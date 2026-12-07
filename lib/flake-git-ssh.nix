@@ -5,15 +5,23 @@ rec {
 
   sanitizeRepoName = repo: builtins.replaceStrings [ "/" "." "-" ] [ "_" "_" "_" ] repo;
 
+  knownHostsFile = ./github-known-hosts;
+
+  # HostKeyAlias makes per-repo aliases match `github.com` entries in the pinned
+  # store known_hosts instead of falling back to TOFU under each alias name.
+  # UpdateHostKeys=no avoids writes to the read-only store file.
   mkSshHostBlock = host: keyPath: ''
     Host ${host}
       HostName github.com
+      HostKeyAlias github.com
       User git
       IdentityFile ${keyPath}
       IdentitiesOnly yes
       IdentityAgent none
       BatchMode yes
-      StrictHostKeyChecking accept-new
+      UserKnownHostsFile ${knownHostsFile}
+      StrictHostKeyChecking yes
+      UpdateHostKeys no
   '';
 
   # GitHub accepts the first matching deploy key offered on github.com, so each

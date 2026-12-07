@@ -125,7 +125,7 @@ let
         fi
       done
 
-      common_ssh_opts="-o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes -o StrictHostKeyChecking=accept-new"
+      common_ssh_opts="-o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes -o UserKnownHostsFile=${flakeGitSsh.knownHostsFile} -o StrictHostKeyChecking=yes -o UpdateHostKeys=no"
       repo_ssh_opts="-i $repo_ssh_key $common_ssh_opts"
       flake_ssh_opts="-F ${flakeSshConfig}"
 

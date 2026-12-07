@@ -28,12 +28,15 @@ jobs:
             cat >> "$HOME/.ssh/config" <<EOF
           Host ${alias}
             HostName github.com
+            HostKeyAlias github.com
             User git
             IdentityFile ${key_file}
             IdentitiesOnly yes
             IdentityAgent none
             BatchMode yes
-            StrictHostKeyChecking accept-new
+            UserKnownHostsFile ${GITHUB_WORKSPACE}/lib/github-known-hosts
+            StrictHostKeyChecking yes
+            UpdateHostKeys no
           EOF
             git config --global --replace-all "url.ssh://git@${alias}/${repo}.insteadOf" "ssh://git@github.com/${repo}"
             git config --global --add "url.ssh://git@${alias}/${repo}.insteadOf" "git@github.com:${repo}"
@@ -52,7 +55,7 @@ jobs:
           # Separate evaluations avoid retaining every host/module graph at once.
           for check in custom-scripts nightly-runtime remote-builder-mdns portal-status \
             plan-engine container-options remote-builder-options build-server-options \
-            auto-upgrade-options desktop-options plasma-options \
+            auto-upgrade-options ssh-options desktop-options plasma-options \
             tailscale-options syncthing-options navidrome-options \
             portal-options planner-options missnix-options hermes-options standalone-home theme-options \
             zen-options without-userns-filter; do

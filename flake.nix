@@ -283,6 +283,11 @@
           sopsModule = inputs.sops-nix.nixosModules.sops;
         };
 
+        ssh-options = import ./tests/ssh-options.nix {
+          inherit nixpkgs pkgs system;
+          sopsModule = inputs.sops-nix.nixosModules.sops;
+        };
+
         plasma-options = import ./tests/plasma-options.nix {
           inherit
             inputs

@@ -12,10 +12,7 @@ in
 
     authorizedKeys = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGmS2msoj3OiB3TKZ//iANhCnjXItQDC2VpXSzhcuraW"
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBp7q+GwPQeRaejko5ZdzwrpK/VsOhQsVpBTdZSLAuxz"
-      ];
+      default = import ../../lib/admin-ssh-keys.nix;
       description = ''
         SSH public keys authorized for root and the primary user. Also serves as
         the default for container authorization.
@@ -58,7 +55,7 @@ in
     };
 
     users.users = {
-      root.openssh.authorizedKeys.keys = cfg.authorizedKeys;
+      root.openssh.authorizedKeys.keys = lib.mkIf cfg.permitRootLogin cfg.authorizedKeys;
       ${config.custom.user}.openssh.authorizedKeys.keys = cfg.authorizedKeys;
     };
 

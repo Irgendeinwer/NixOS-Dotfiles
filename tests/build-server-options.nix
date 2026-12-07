@@ -83,17 +83,19 @@ let
   privateSecret = "nix_nightly_deploy_Irgendeinwer_nix_private";
   statusRule = "d /var/lib/nix-nightly-status 0755 root root -";
 in
-assert notifyDisabled.config.custom.services.buildServer.nightly.hosts == [
-  "junixsrv"
-  "junixbook"
-  "junixos"
-];
-assert allFlakeHosts.config.custom.services.buildServer.nightly.hosts == [
-  "junixbook"
-  "junixos"
-  "junixsrv"
-  "portals"
-];
+assert
+  notifyDisabled.config.custom.services.buildServer.nightly.hosts == [
+    "junixsrv"
+    "junixbook"
+    "junixos"
+  ];
+assert
+  allFlakeHosts.config.custom.services.buildServer.nightly.hosts == [
+    "junixbook"
+    "junixos"
+    "junixsrv"
+    "portals"
+  ];
 assert !(builtins.hasAttr "nix_nightly_webhook" disabled.config.sops.secrets);
 assert !(builtins.hasAttr "nix_nightly_ssh_key" disabled.config.sops.secrets);
 assert !(builtins.hasAttr privateSecret disabled.config.sops.secrets);
@@ -127,10 +129,26 @@ let
   defaultScript = builtins.readFile "${execStart}";
   allHostsScript = builtins.readFile "${allHostsExecStart}";
 in
-assert nixpkgs.lib.hasInfix "hosts=('junixsrv' 'junixbook' 'junixos')" defaultScript;
-assert nixpkgs.lib.hasInfix "hosts=('junixbook' 'junixos' 'junixsrv' 'portals')" allHostsScript;
+assert nixpkgs.lib.hasInfix
+  "hosts=(${nixpkgs.lib.escapeShellArgs notifyDisabled.config.custom.services.buildServer.nightly.hosts})"
+  defaultScript;
+assert nixpkgs.lib.hasInfix
+  "hosts=(${nixpkgs.lib.escapeShellArgs allFlakeHosts.config.custom.services.buildServer.nightly.hosts})"
+  allHostsScript;
+assert nixpkgs.lib.hasInfix "-o UserKnownHostsFile=" defaultScript;
+assert nixpkgs.lib.hasInfix "github-known-hosts" defaultScript;
+assert nixpkgs.lib.hasInfix "-o StrictHostKeyChecking=yes" defaultScript;
+assert nixpkgs.lib.hasInfix "-o UpdateHostKeys=no" defaultScript;
+assert !(nixpkgs.lib.hasInfix "accept-new" defaultScript);
 pkgs.runCommand "build-server-option-combinations" { } ''
   test -x ${execStart}
   test -x ${allHostsExecStart}
+  flake_cfg="$(grep -o '/nix/store/[a-z0-9]*-nix-nightly-flake-ssh-config' ${execStart} | head -n 1)"
+  test -n "$flake_cfg"
+  grep -q '^Host github-flake-0$' "$flake_cfg"
+  grep -q '^  HostKeyAlias github.com$' "$flake_cfg"
+  grep -q '^  StrictHostKeyChecking yes$' "$flake_cfg"
+  grep -q '^  UpdateHostKeys no$' "$flake_cfg"
+  ! grep -q 'accept-new' "$flake_cfg"
   mkdir -p "$out"
 ''

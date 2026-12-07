@@ -30,12 +30,15 @@ jobs:
             cat >> "$HOME/.ssh/config" <<EOF
           Host ${alias}
             HostName github.com
+            HostKeyAlias github.com
             User git
             IdentityFile ${key_file}
             IdentitiesOnly yes
             IdentityAgent none
             BatchMode yes
-            StrictHostKeyChecking accept-new
+            UserKnownHostsFile ${GITHUB_WORKSPACE}/lib/github-known-hosts
+            StrictHostKeyChecking yes
+            UpdateHostKeys no
           EOF
             git config --global --replace-all "url.ssh://git@${alias}/${repo}.insteadOf" "ssh://git@github.com/${repo}"
             git config --global --add "url.ssh://git@${alias}/${repo}.insteadOf" "git@github.com:${repo}"

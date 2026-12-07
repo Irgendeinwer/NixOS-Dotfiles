@@ -26,10 +26,7 @@ in
 
     authorizedKeys = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = config.custom.system.ssh.authorizedKeys or [
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGmS2msoj3OiB3TKZ//iANhCnjXItQDC2VpXSzhcuraW"
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBp7q+GwPQeRaejko5ZdzwrpK/VsOhQsVpBTdZSLAuxz"
-      ];
+      default = config.custom.system.ssh.authorizedKeys or (import ../../lib/admin-ssh-keys.nix);
       defaultText = lib.literalExpression "config.custom.system.ssh.authorizedKeys";
       description = "SSH public keys authorized for root and the primary user inside the container.";
     };
