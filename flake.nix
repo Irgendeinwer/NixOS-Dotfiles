@@ -292,6 +292,11 @@
           inherit nixpkgs pkgs system;
         };
 
+        dns-options = import ./tests/dns-options.nix {
+          inherit nixpkgs pkgs system;
+          sopsModule = inputs.sops-nix.nixosModules.sops;
+        };
+
         plasma-options = import ./tests/plasma-options.nix {
           inherit
             inputs

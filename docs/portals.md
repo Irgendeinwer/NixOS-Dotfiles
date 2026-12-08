@@ -135,6 +135,34 @@ sudo nixos-generate-config --show-hardware-config > /tmp/hw.nix
 # copy the result into hosts/portals/hardware-configuration.nix.
 ```
 
+## DNS
+
+`portals` enables `custom.system.dns.dnscrypt.enable = true`, sharing the same
+module as `junixos`: loopback-only `dnscrypt-proxy` (`127.0.0.1:53`, `[::1]:53`)
+using Quad9's primary malware-filtering, DNSSEC-capable, no-ECS DNSCrypt and DoH
+stamps over IPv4 and IPv6.
+
+Public DNS stays per-device rather than pointing every client at `junixsrv`, so
+the TV keeps resolving when `junixsrv` or its Debian container host reboots
+(`junixsrv` itself uses `custom.system.container`'s `resolved` + static Quad9
+anycast addresses). NetworkManager uses `dns = "none"` and `resolved` stays off,
+which keeps `remote-builder`'s `junixsrv.local` + `*.junixsrv.internal`
+`/etc/hosts` sync active; Avahi `nssmdns4` resolves other `.local` peers such as
+`junixos.local`. Central DNS on `junixsrv` (e.g. Blocky/AdGuard Home with Quad9
+DoH upstreams) only becomes useful if you later want LAN-wide filtering or
+`*.junixsrv.internal` resolution for devices without `/etc/hosts` or Tailscale
+MagicDNS.
+
+Check after a rebuild:
+
+```bash
+cat /etc/resolv.conf          # nameserver 127.0.0.1 / ::1 (no DHCP DNS)
+getent ahostsv4 example.com
+getent hosts junixos.local    # Avahi mDNS NSS
+getent hosts music.junixsrv.internal
+journalctl -u dnscrypt-proxy -b --no-pager | tail -30   # quad9-* stamps ready
+```
+
 ## Kernel and AMD-Vi GPU check
 
 `portals` keeps `custom.system.security.hardening.enable = true` with

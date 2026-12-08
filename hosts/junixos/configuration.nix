@@ -10,58 +10,9 @@
     ../../modules
   ];
 
-  # Host identification & Network DNS
-  networking = {
-    hostName = "junixos";
-    networkmanager.dns = "none";
-    nameservers = [
-      "127.0.0.1"
-      "::1"
-    ];
-  };
+  # Host identification
+  networking.hostName = "junixos";
   system.stateVersion = "24.05";
-
-  services.resolved.enable = false;
-
-  services.dnscrypt-proxy = {
-    enable = true;
-    settings = {
-      listen_addresses = [
-        "127.0.0.1:53"
-        "[::1]:53"
-      ];
-
-      ipv4_servers = true;
-      ipv6_servers = true;
-      dnscrypt_servers = true;
-      doh_servers = true;
-
-      require_dnssec = true;
-      require_nofilter = false;
-
-      bootstrap_resolvers = [
-        "9.9.9.9:53"
-      ];
-
-      server_names = [
-        "quad9-dnscrypt-ip4-filter-pri"
-        "quad9-dnscrypt-ip6-filter-pri"
-        "quad9-doh-ip4-port443-filter-pri"
-        "quad9-doh-ip6-port443-filter-pri"
-        "mullvad-base-doh"
-        "mullvad-base-doh-ipv6"
-      ];
-
-      sources.public-resolvers = {
-        urls = [
-          "https://raw.githubusercontent.com/DNSCrypt/dnscrypt-resolvers/master/v3/public-resolvers.md"
-          "https://download.dnscrypt.info/resolvers-list/v3/public-resolvers.md"
-        ];
-        cache_file = "/var/lib/dnscrypt-proxy/public-resolvers.md";
-        minisign_key = "RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3";
-      };
-    };
-  };
 
   # Host-specific system packages
   environment.systemPackages = with pkgs; [
@@ -95,6 +46,7 @@
       };
       android.enable = true;
       security.hardening.enable = true;
+      dns.dnscrypt.enable = true;
       # Use junixsrv as a substituter without submitting local builds to it.
       # Local outputs are not automatically added to the server's cache.
       remoteBuilder = {
