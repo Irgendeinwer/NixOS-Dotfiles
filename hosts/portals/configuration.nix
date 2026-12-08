@@ -23,7 +23,14 @@
     system = {
       kernel = "latest";
       boot.silent.enable = true;
-      security.hardening.enable = true;
+      security.hardening = {
+        enable = true;
+        # Every group falls back to the global domain on this board, and both
+        # 6.18 and 7.3 allocate v2 AMD-Vi tables for the RX 6600's RID, faulting
+        # PSP init (IO_PAGE_FAULT -> psp hw_init -22; see upstream 10bcc637f7a6).
+        # Trusted devices use identity domains here; untrusted ones stay translated.
+        iommu.defaultDomain = "passthrough";
+      };
       ssh.enable = true;
 
       autoUpgrade = {

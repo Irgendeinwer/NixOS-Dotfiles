@@ -288,6 +288,10 @@
           sopsModule = inputs.sops-nix.nixosModules.sops;
         };
 
+        hardening-options = import ./tests/hardening-options.nix {
+          inherit nixpkgs pkgs system;
+        };
+
         plasma-options = import ./tests/plasma-options.nix {
           inherit
             inputs

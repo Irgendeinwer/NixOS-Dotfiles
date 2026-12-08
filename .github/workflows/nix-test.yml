@@ -55,7 +55,7 @@ jobs:
           # Separate evaluations avoid retaining every host/module graph at once.
           for check in custom-scripts nightly-runtime remote-builder-mdns portal-status \
             plan-engine container-options remote-builder-options build-server-options \
-            auto-upgrade-options ssh-options desktop-options plasma-options \
+            auto-upgrade-options ssh-options hardening-options desktop-options plasma-options \
             tailscale-options syncthing-options navidrome-options \
             portal-options planner-options missnix-options hermes-options standalone-home theme-options \
             zen-options without-userns-filter; do

@@ -135,6 +135,43 @@ sudo nixos-generate-config --show-hardware-config > /tmp/hw.nix
 # copy the result into hosts/portals/hardware-configuration.nix.
 ```
 
+## Kernel and AMD-Vi GPU check
+
+`portals` keeps `custom.system.security.hardening.enable = true` with
+`custom.system.security.hardening.iommu.defaultDomain = "passthrough"` (and
+`custom.system.kernel = "latest"`). That emits `iommu.passthrough=1` in place
+of `iommu.passthrough=0` — never both — while keeping `amd_iommu=force_isolation`,
+`iommu=force`, `iommu.strict=1`, Thunderbolt `bolt` authorization, hardened
+sysctls and per-connection stable MAC randomization.
+
+On this board every IOMMU group falls back to the global default domain.
+Both 6.18 LTS and 7.3 pass `IOMMU_HWPT_ALLOC_PASID` when allocating default
+paging domains for PASID-capable devices, so a translated fallback gives the
+RX 6600's RID an AMD-Vi **v2** page table; PSP firmware DMA then logs
+`AMD-Vi: Event logged [IO_PAGE_FAULT ...]` and fails probe with `PSP load kdb
+failed!` / `hw_init of IP block <psp> failed -22`. (6.18 LTS was tested here
+with `iommu.passthrough=0` and faulted identically; switching kernels alone
+does not avoid the v2 path.) Upstream fixed v2 table-walk cache incoherency on
+Cezanne CPUs (`family 19h, model 50h`) in
+[`10bcc637f7a6`](https://github.com/torvalds/linux/commit/10bcc637f7a6),
+which is not yet in stable `7.3.y` and does not match other CPU models.
+
+Trade-off: trusted devices default to `identity` mappings on `portals`;
+untrusted devices (such as Thunderbolt peripherals) still receive translated,
+bounce-buffered `DMA` domains. Return to `"translated"` once the kernel fixes
+this CPU/board combination (or if the matching upstream fix is backported).
+
+After switching and rebooting, check that the RX 6600 probed without IOMMU
+faults:
+
+```bash
+uname -r
+cat /proc/cmdline             # iommu.passthrough=1 present, iommu.passthrough=0 absent
+sudo dmesg | grep -iE 'Default domain type|IO_PAGE_FAULT|PSP load|hw_init of IP block|Initialized amdgpu'
+ls -l /dev/dri                # card*/renderD* present
+sudo grep -H . /sys/kernel/iommu_groups/*/type   # trusted groups: identity
+```
+
 ## 4K TV display and 150% scale
 
 Plasma 6 Wayland stores scale per output in `~/.config/kwinoutputconfig.json`,

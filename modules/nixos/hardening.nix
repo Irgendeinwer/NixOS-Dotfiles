@@ -8,7 +8,26 @@ let
 in
 {
   options.custom.system.security.hardening = {
-    enable = lib.mkEnableOption "System security hardening (strict IOMMU, kernel pointer protection, stable MAC randomization)";
+    enable = lib.mkEnableOption "System security hardening (IOMMU protection, kernel pointer protection, stable MAC randomization)";
+
+    iommu.defaultDomain = lib.mkOption {
+      type = lib.types.enum [
+        "translated"
+        "passthrough"
+      ];
+      default = "translated";
+      description = ''
+        Default IOMMU domain for trusted devices when hardening is enabled.
+        "translated" emits `iommu.passthrough=0` so trusted devices use DMA
+        translation; "passthrough" emits `iommu.passthrough=1` instead (never
+        both) so trusted devices use identity mappings by default. Group
+        isolation (`amd_iommu=force_isolation`), synchronous TLB invalidation
+        (`iommu.strict=1`), and translated, bounce-buffered domains for
+        untrusted devices stay active in both modes. Only use "passthrough"
+        on hosts whose hardware faults under translated DMA, such as Radeon
+        dGPUs failing PSP firmware init in translated AMD-Vi v2 domains.
+      '';
+    };
 
     lockdownEmergencyShell = lib.mkOption {
       type = lib.types.bool;
@@ -18,13 +37,13 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    # 1. Strict IOMMU Translation (Hardware DMA isolation for Intel VT-d & AMD-Vi)
+    # 1. IOMMU enablement, device isolation & default DMA domain (Intel VT-d & AMD-Vi)
     boot.kernelParams = [
       "intel_iommu=on"
       "amd_iommu=force_isolation"
       "iommu=force"
       "iommu.strict=1"
-      "iommu.passthrough=0"
+      (if cfg.iommu.defaultDomain == "passthrough" then "iommu.passthrough=1" else "iommu.passthrough=0")
     ]
     ++ lib.optionals cfg.lockdownEmergencyShell [
       "boot.panic_on_fail"
