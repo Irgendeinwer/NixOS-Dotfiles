@@ -3,9 +3,7 @@ keys:
   - &host_junixos age14sseru3gn4gruxuf7xgadjauyw78truclpcyedkzvfn7lvcqj5xqc6ejrc
   - &host_junixbook age1myg9n8p9ds5f2sle4f04a56v5r7cpgf87cgrfgqcm78c3g4aaa0qfm4tvw
   - &host_junixsrv age1agzcllpjuy6u8370nyp5ecfrxavq8y55e8j4k7qsmfrga5ll2cxsqkzd3z
-  # Pending first boot (docs/portals.md): pre-generate portals's SSH host key and
-  # uncomment with `ssh-to-age < ssh_host_ed25519_key.pub` before `sops updatekeys`.
-  # - &host_portals age1...
+  - &host_portals age1dd84r8um5k779ed2gfvrtw6sjv5d5u0zaztmy3tm78a7p4lery4s2kxhy6
 
 creation_rules:
   - path_regex: secrets/common\.yaml$
@@ -15,7 +13,7 @@ creation_rules:
           - *host_junixos
           - *host_junixbook
           - *host_junixsrv
-          # - *host_portals
+          - *host_portals
   - path_regex: secrets/junixos\.yaml$
     key_groups:
       - age:
@@ -35,14 +33,14 @@ creation_rules:
     key_groups:
       - age:
           - *user_irgendeinwer
-          # - *host_portals
+          - *host_portals
   - path_regex: secrets/users/[^/]+\.yaml$
     key_groups:
       - age:
           - *user_irgendeinwer
           - *host_junixos
           - *host_junixbook
-          # - *host_portals
+          - *host_portals
   - path_regex: secrets/ai\.yaml$
     key_groups:
       - age:

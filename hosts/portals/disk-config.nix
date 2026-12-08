@@ -1,10 +1,9 @@
-# Replace CHANGE-ME with the disk from /dev/disk/by-id before install (docs/portals.md).
 {
   disko.devices = {
     disk = {
       main = {
         type = "disk";
-        device = "/dev/disk/by-id/nvme-CHANGE-ME";
+        device = "/dev/disk/by-id/nvme-Fanxiang_S501Q_512GB_FXS501Q244630260";
         content = {
           type = "gpt";
           partitions = {

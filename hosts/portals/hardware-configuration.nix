@@ -1,6 +1,5 @@
-# Pre-install placeholder: replace with nixos-generate-config output, keeping CPU
-# microcode and kernel modules but removing fileSystems/swapDevices (owned by disko).
 {
+  config,
   lib,
   modulesPath,
   ...
@@ -15,14 +14,16 @@
     "xhci_pci"
     "ahci"
     "nvme"
-    "usb_storage"
     "usbhid"
+    "usb_storage"
     "sd_mod"
+    "sr_mod"
   ];
   boot.initrd.kernelModules = [ ];
-  boot.kernelModules = [ ];
+  boot.kernelModules = [ "kvm-amd" ];
   boot.extraModulePackages = [ ];
 
   networking.useDHCP = lib.mkDefault true;
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
+  hardware.cpu.amd.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
 }

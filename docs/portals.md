@@ -116,8 +116,8 @@ machine's substituters and builders (such as `junixsrv` when run from
 `portals` itself only use `junixsrv`'s Harmonia cache and remote offload after
 first boot, once `common.yaml` decrypts on `portals`.
 
-After `portals` boots and you have confirmed `sops-install-secrets.service`
-succeeded, delete the staging tree from the deployer: it holds the host SSH
+After `portals` boots and you have checked `/run/secrets/`,
+delete the staging tree from the deployer: it holds the host SSH
 private key and a copy of your user age key.
 
 ```bash
@@ -129,7 +129,7 @@ strip disko-managed mounts before replacing
 `hosts/portals/hardware-configuration.nix`:
 
 ```bash
-sudo nixos-generate-config --root / --show-hardware-config > /tmp/hw.nix
+sudo nixos-generate-config --show-hardware-config > /tmp/hw.nix
 # Delete all fileSystems.* and swapDevices entries (disko owns them).
 # Keep hardware.cpu.{intel,amd}.updateMicrocode and boot.kernelModules, then
 # copy the result into hosts/portals/hardware-configuration.nix.
