@@ -24,7 +24,7 @@ let
             default = "test";
           };
         }
-        ../modules/nixos/dnscrypt.nix
+        ../modules/nixos/dns.nix
         {
           networking.hostName = "dns-test";
           networking.useDHCP = false;
@@ -60,6 +60,15 @@ let
     };
   };
   integrated = evalDns { withLan = true; };
+  mdnsOnly = evalDns {
+    enable = false;
+    withLan = true;
+    extraConfig.custom.system.dns.mdns.enable = true;
+  };
+  mdnsStandalone = evalDns {
+    enable = false;
+    extraConfig.custom.system.dns.mdns.enable = true;
+  };
   resolvedConflict = evalDns {
     extraConfig.services.resolved.enable = lib.mkForce true;
   };
@@ -138,7 +147,7 @@ assert v4Settings.cache_size == 8192 && v4Settings.lb_strategy == "ph";
 assert
   v4Settings.sources.public-resolvers.cache_file == "/var/lib/dnscrypt-proxy/public-resolvers.md";
 
-# portals/junixos shape: Avahi + remote-builder keep working with resolved off.
+# dnscrypt plus Avahi and remote-builder keep working with resolved off.
 assert integrated.services.avahi.enable;
 assert integrated.services.avahi.nssmdns4 && !integrated.services.avahi.nssmdns6;
 assert
@@ -146,6 +155,20 @@ assert
 assert integrated.environment.etc.hosts.mode == "0644";
 assert lib.elem "files" nssHosts && mdnsIndex >= 0 && dnsIndex >= 0 && mdnsIndex < dnsIndex;
 assert !hasFailedAssertion "custom.system." integrated;
+
+# mDNS can be enabled independently, with DHCP DNS and the builder sync intact.
+assert mdnsOnly.services.avahi.enable && mdnsOnly.services.avahi.nssmdns4;
+assert !mdnsOnly.services.dnscrypt-proxy.enable;
+assert !mdnsOnly.services.resolved.enable;
+assert !(mdnsOnly.systemd.services ? dnscrypt-proxy);
+assert mdnsOnly.networking.networkmanager.dns == "default";
+assert mdnsOnly.networking.nameservers == [ ];
+assert mdnsOnly.systemd.services ? remote-builder-mdns;
+assert lib.elem "files" mdnsOnly.system.nssDatabases.hosts;
+assert lib.elem "mdns4_minimal [NOTFOUND=return]" mdnsOnly.system.nssDatabases.hosts;
+assert mdnsStandalone.services.avahi.enable && mdnsStandalone.services.avahi.nssmdns4;
+assert !mdnsStandalone.services.dnscrypt-proxy.enable;
+assert !disabled.services.avahi.nssmdns4;
 
 assert hasFailedAssertion "custom.system.dns.dnscrypt requires services.resolved.enable = false"
   resolvedConflict;
