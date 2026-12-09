@@ -32,7 +32,6 @@
         iommu.defaultDomain = "passthrough";
       };
       ssh.enable = true;
-      dns.dnscrypt.enable = true;
 
       autoUpgrade = {
         enable = true;
