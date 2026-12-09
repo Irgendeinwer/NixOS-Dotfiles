@@ -140,9 +140,10 @@ sudo nixos-generate-config --show-hardware-config > /tmp/hw.nix
 `portals` leaves `custom.system.dns.dnscrypt` off (only `junixos` enables it),
 so public DNS comes from DHCP via NetworkManager's default `dns` handling.
 `resolved` stays off, which keeps `remote-builder`'s `junixsrv.local` +
-`*.junixsrv.internal` `/etc/hosts` sync active. Avahi publishes `portals.local`
-(IPv4) but generic `.local` NSS lookup (`nssmdns4`) stays off, so builder names
-resolve via `/etc/hosts` rather than mDNS NSS. `junixsrv` itself uses
+`*.junixsrv.internal` `/etc/hosts` sync active. `custom.system.dns.mdns.enable`
+enables IPv4 mDNS NSS lookup for LAN peers such as `junixos.local`, independently
+of dnscrypt. Avahi also publishes `portals.local` (IPv4); builder names continue
+to use the `/etc/hosts` sync. `junixsrv` itself uses
 `custom.system.container`'s `resolved` + static Quad9 anycast addresses.
 Central DNS on `junixsrv` (e.g. Blocky/AdGuard Home with Quad9 DoH upstreams)
 only becomes useful if you later want LAN-wide filtering or
@@ -156,6 +157,7 @@ Check after a rebuild:
 ```bash
 cat /etc/resolv.conf          # nameserver from DHCP (no loopback dnscrypt)
 getent ahostsv4 example.com
+getent ahostsv4 junixos.local  # when junixos is online and advertises mDNS
 getent hosts music.junixsrv.internal   # /etc/hosts via remote-builder sync
 systemctl is-enabled dnscrypt-proxy   # disabled
 ```
