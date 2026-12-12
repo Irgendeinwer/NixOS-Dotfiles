@@ -12,6 +12,7 @@
   environment.systemPackages = with pkgs; [
     jellyfin-desktop
     tree
+    kitty
   ];
 
   services.fstrim.enable = true;
