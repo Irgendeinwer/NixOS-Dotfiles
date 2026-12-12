@@ -1,4 +1,3 @@
-# Explicitly imported by Plasma hosts (outside the Home Manager directory scan).
 {
   config,
   inputs,
@@ -30,10 +29,10 @@ in
   # Integrated NixOS gates both via osConfig; also cover standalone imports.
   services.mako.enable = lib.mkForce false;
   qt.enable = lib.mkForce false;
+  gtk.gtk2.enable = lib.mkForce false;
 
   programs.plasma = {
     enable = lib.mkDefault true;
-    # Keep manual System Settings changes outside plasma-manager.
     overrideConfig = lib.mkDefault false;
 
     workspace = {
