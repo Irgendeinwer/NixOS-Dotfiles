@@ -12,7 +12,7 @@ in
 
   imports = [
     ../../modules/home-manager
-    ../../modules/zen/profile.nix
+    ../../modules/profiles/zen
   ];
 
   # Keep the browser's registry location even when adoption is disabled.

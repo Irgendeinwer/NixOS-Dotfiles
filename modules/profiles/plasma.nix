@@ -22,7 +22,7 @@ in
   assertions = [
     {
       assertion = osConfig == null || (osConfig.custom.desktop.plasma.enable or false);
-      message = "modules/plasma requires custom.desktop.plasma.enable = true in NixOS.";
+      message = "modules/profiles/plasma.nix requires custom.desktop.plasma.enable = true in NixOS.";
     }
   ];
 

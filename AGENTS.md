@@ -14,8 +14,11 @@ data unless a change is explicitly requested.
   `modules/home-manager/default.nix` scans its own directory. The shared
   scanner in `lib/scan-paths.nix` recursively imports regular `.nix` files and
   skips every `default.nix` and symlink. Scanned files must be safe on every
-  host. Put pure data, helpers, and explicitly imported profile modules outside
-  scanned directories, e.g. `modules/theme/`, `modules/zen/`, or `lib/`.
+  host. Keep pure data and helpers outside scanned directories.
+- `modules/profiles/` holds explicitly imported, opt-in configurations. Use
+  `<name>.nix` for a single file or `<name>/default.nix` alongside related
+  files for a multi-file profile. Do not create top-level directories under
+  `modules/` for individual applications or desktop environments.
 - `modules/nixvim/` configures system-wide Neovim; `modules/theme/` defines
   the shared palette and color helpers; `pkgs/` contains local packages and
   standalone CLI tools (`pkgs/scripts/` built via `pkgs/mk-script.nix`).

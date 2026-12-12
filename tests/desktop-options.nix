@@ -277,7 +277,7 @@ assert builtins.elem ../modules/nixos/hypr.nix systemModules;
 assert builtins.elem ../modules/nixos/pkgs/browsers.nix systemModules;
 assert builtins.elem ../modules/home-manager/hypr/hyprland.nix userModules;
 assert builtins.elem ../modules/nixos/plasma.nix systemModules;
-assert !(builtins.elem ../modules/plasma/default.nix userModules);
+assert !(builtins.elem ../modules/profiles/plasma.nix userModules);
 assert !(builtins.elem ../modules/home-manager/default.nix userModules);
 assert lib.all (path: builtins.baseNameOf path != "default.nix") (systemModules ++ userModules);
 assert !headless.custom.desktop.enable && !headless.custom.desktop.wayland.enable;

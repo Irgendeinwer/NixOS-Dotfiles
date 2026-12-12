@@ -85,7 +85,7 @@ and mako; mako requires compositor support for layer-shell and is automatically
 disabled when `custom.desktop.plasma.enable` is set, because Plasma provides
 its own notification server. Home Manager `qt` (qtct/Fusion) is likewise
 disabled on Plasma so Qt apps use Plasma's `kde` platform theme. Hosts opting
-into `modules/plasma` get `plasma-manager` (`overrideConfig = false`
+into `modules/profiles/plasma.nix` get `plasma-manager` (`overrideConfig = false`
 by default, GTK icon theme and `home.pointerCursor` are bridged when defined
 in Home Manager, German XKB, and KDE-only EasyEffects XDG autostart when sound
 is enabled). Hyprland's own
@@ -135,7 +135,7 @@ while their own explicit options still apply.
 | `custom.desktop.media` | `royalPresetProfile` defaults to `balanced`. Integrated NixOS uses the **system** option and media toggle instead; the Home Manager value is for standalone use. |
 | `custom.desktop.missnix` | Standalone Home Manager defaults (`enable` false, `musicDirs`, `seedPaletteAccent`, `timer.{enable,onCalendar,randomizedDelaySec,notifyNewReleases}`). Integrated NixOS uses the **system** `custom.desktop.missnix` options instead. |
 | `custom.desktop.planner` | Standalone Home Manager defaults (`enable` true, `serverDomain`, `radicaleCalendar`, `defaultProject`, `timezone`, `syncIntervalSec`, `autoDnd`, `credentialsFile`, `duxCalendar.enable`). Integrated NixOS uses the **system** `custom.desktop.planner` options instead. |
-| `custom.desktop.zen` | `profilePath` (nullable string) is available when importing `modules/zen/profile.nix`. Set it to a registered existing directory relative to `programs.zen-browser.profilesPath` to adopt it; `null` disables adoption without changing `configPath`. |
+| `custom.desktop.zen` | `profilePath` (nullable string) is available when importing `modules/profiles/zen`. Set it to a registered existing directory relative to `programs.zen-browser.profilesPath` to adopt it; `null` disables adoption without changing `configPath`. |
 
 The desktop and laptop keep the upstream Home Manager option
 `programs.zen-browser.configPath` set to `".zen"` even when adoption is disabled.

@@ -9,7 +9,7 @@ explicit `programs.zen-browser.enable` can override that default.
 
 `junixos` and `junixbook` keep `programs.zen-browser.configPath = ".zen"` in
 `hosts/<host>/home.nix`, independently of profile adoption. They import
-`modules/zen/profile.nix` and set `custom.desktop.zen.profilePath` to their own
+`modules/profiles/zen` and set `custom.desktop.zen.profilePath` to their own
 **existing** profile directories:
 
 | Host | Registry | Profile |
@@ -50,7 +50,7 @@ complete local backup.
 
 ## Extensions
 
-`modules/zen/extensions.nix` lists 17 extension IDs in the browser-wide
+`modules/profiles/zen/extensions.nix` lists 17 extension IDs in the browser-wide
 `ExtensionSettings` policy, with `normal_installed` and AMO's latest-version
 URL. The policy applies to **every profile launched with this Zen package**,
 not just the selected profile. Zen can install or replace an XPI from AMO at
@@ -86,7 +86,7 @@ Two extensions require additional, machine-local integration:
 
 ## Pinned Zen Mods
 
-`modules/zen/mods.json` declares these ten enabled mods, in CSS cascade order:
+`modules/profiles/zen/mods.json` declares these ten enabled mods, in CSS cascade order:
 
 | Mod | Version |
 | --- | --- |

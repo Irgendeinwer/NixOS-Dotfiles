@@ -12,7 +12,7 @@ in
 
   imports = [
     ../../modules/home-manager
-    ../../modules/plasma
+    ../../modules/profiles/plasma.nix
   ];
 
   # custom.desktop.browsers.enable defaults Zen on; leave Zen unmanaged on this host.

@@ -62,7 +62,7 @@ in
     # Zen's existing registry remains authoritative, including install entries.
     home.file."${zen.configPath}/profiles.ini".enable = false;
 
-    home.activation.checkExistingZenProfile = import ../../lib/zen-profile-guard.nix {
+    home.activation.checkExistingZenProfile = import ../../../lib/zen-profile-guard.nix {
       inherit config lib pkgs;
       profileName = "default";
     };

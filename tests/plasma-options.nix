@@ -60,7 +60,7 @@ let
       };
       modules = [
         ../modules/home-manager
-        ../modules/plasma
+        ../modules/profiles/plasma.nix
         {
           home.username = "test";
           home.homeDirectory = "/home/test";
@@ -88,7 +88,7 @@ let
     }).config;
 
   # Desktop baseline opted out: hyprcursor.nix and gtk.nix leave pointerCursor
-  # and iconTheme undefined; modules/plasma must not force either.
+  # and iconTheme undefined; modules/profiles/plasma.nix must not force either.
   optOutHome =
     (inputs.home-manager.lib.homeManagerConfiguration {
       pkgs = standalonePkgs;
@@ -98,7 +98,7 @@ let
       };
       modules = [
         ../modules/home-manager
-        ../modules/plasma
+        ../modules/profiles/plasma.nix
         {
           home.username = "test";
           home.homeDirectory = "/home/test";
@@ -113,7 +113,7 @@ let
       pkgs = standalonePkgs;
       extraSpecialArgs = { inherit inputs; };
       modules = [
-        ../modules/plasma
+        ../modules/profiles/plasma.nix
         {
           home.username = "test";
           home.homeDirectory = "/home/test";

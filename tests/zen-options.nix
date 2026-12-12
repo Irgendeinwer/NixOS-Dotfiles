@@ -9,9 +9,9 @@ let
   desktop = home self.nixosConfigurations.junixos.config;
   laptop = home self.nixosConfigurations.junixbook.config;
   server = home self.nixosConfigurations.junixsrv.config;
-  mods = builtins.fromJSON (builtins.readFile ../modules/zen/mods.json);
+  mods = builtins.fromJSON (builtins.readFile ../modules/profiles/zen/mods.json);
   reportedPreferences = builtins.fromJSON (builtins.readFile ./zen-preferences.json);
-  pinnedManifest = import ../modules/zen/manifest.nix { inherit lib pkgs; };
+  pinnedManifest = import ../modules/profiles/zen/manifest.nix { inherit lib pkgs; };
   modIds = map (mod: mod.entry.id) mods;
   extensionIds = [
     "{34daeb50-c2d2-4f14-886a-7160b24d66a4}"
@@ -168,7 +168,7 @@ let
       modules = [
         ../modules/home-manager/theme.nix
         ../modules/home-manager/zen-browser.nix
-        ../modules/zen/profile.nix
+        ../modules/profiles/zen
         {
           home = {
             username = "test";
@@ -242,7 +242,7 @@ pkgs.runCommand "zen-profile-options-and-mods"
   }
   ''
     export ZEN_PROFILE_GUARD=${../modules/home-manager/scripts/check-zen-profile.sh}
-    export ZEN_MODS_HELPER=${../modules/zen/reconcile-mods.py}
+    export ZEN_MODS_HELPER=${../modules/profiles/zen/reconcile-mods.py}
     export ZEN_PINNED_MODS_MANIFEST=${pinnedManifest}
     bash ${./zen-profile-guard.sh}
     python3 -B ${./zen-mods.py}
