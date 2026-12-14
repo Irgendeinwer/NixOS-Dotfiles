@@ -50,7 +50,7 @@ let
   safeAccentHex = if validAccent then accentHexUpper else "#E9B143";
 in
 {
-  imports = [ inputs.missnix.homeManagerModules.default ];
+  imports = [ inputs.missnix.homeModules.default ];
 
   options.custom.desktop.missnix = {
     enable = lib.mkOption {
