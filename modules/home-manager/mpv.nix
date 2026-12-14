@@ -93,12 +93,27 @@ lib.mkIf mediaEnabled {
         };
       }
       // {
-        # Keep 10-bit HDR clean: disable SDR anime upscalers and 8-bit debanding
+        # Keep 10-bit HDR clean: disable 8-bit debanding on all HDR (including 4K HDR)
         hdr = {
           profile-cond = "video_params and (video_params['gamma'] == 'pq' or video_params['gamma'] == 'hlg')";
           profile-restore = "copy";
           deband = "no";
+        };
+
+        # Disable SDR anime upscalers on sub-4K HDR (kept separate from native4k to avoid restore clashes)
+        hdr-shaders = {
+          profile-cond = "video_params and (video_params['gamma'] == 'pq' or video_params['gamma'] == 'hlg') and ((video_params['w'] or 0) < 3840 and (video_params['h'] or 0) < 2160)";
+          profile-restore = "copy";
           glsl-shaders = joinShaders shadersChromaOnly;
+        };
+
+        # Skip upscaling/downscaling shaders on native 4K while preserving debanding
+        native4k = {
+          profile-cond = "video_params and ((video_params['w'] or 0) >= 3840 or (video_params['h'] or 0) >= 2160)";
+          profile-restore = "copy";
+          glsl-shaders = "";
+          dscale = "hermite";
+          linear-downscaling = "yes";
         };
       };
 
@@ -107,7 +122,7 @@ lib.mkIf mediaEnabled {
       vo = "gpu-next";
       gpu-api = "vulkan";
       gpu-context = "waylandvk";
-      hwdec = "auto-copy";
+      hwdec = "auto-safe";
       deinterlace = "no";
       target-colorspace-hint = "yes";
       "inverse-tone-mapping" = "no";
@@ -206,8 +221,6 @@ lib.mkIf mediaEnabled {
       "r" = "cycle_values video-rotate 90 180 270 0";
       "h" = "cycle deband; show-text \"Deband: \${deband}\"";
       "d" = "cycle deinterlace; show-text \"Deinterlace: \${deinterlace}\"";
-      "b" =
-        "vf toggle \"lavfi=[deblock=filter=strong:block=8:alpha=0.06:beta=0.04:gamma=0.03:delta=0.03]\"; show-text \"Deblock: \${vf}\"";
       "H" =
         "set deband-iterations 3; set deband-threshold 60; set deband-range 28; set deband-grain 18; show-text \"Deband: Heavy (Blocky Web)\"";
       "ctrl+h" =
