@@ -35,7 +35,12 @@ def get_audio_info(audio_path):
         data = json.loads(res.stdout)
 
         fmt = data.get('format', {})
-        duration = round(float(fmt['duration'])) if 'duration' in fmt else None
+        duration = None
+        if 'duration' in fmt:
+            try:
+                duration = round(float(fmt['duration']))
+            except (ValueError, TypeError):
+                pass
 
         tags = {}
         # Audio stream tags & fallback duration (common in Opus/AAC/M4A)
@@ -89,20 +94,21 @@ def parse_lrc(lrc_path):
             meta[key] = m_tag.group(2).strip()
             continue
 
-        time_tags = re.findall(r'\[(\d+):(\d{2}(?:\.\d{1,3})?)\]', line)
-        if time_tags:
-            # Strip all leading bracket timestamps, even if space-separated
-            lyric_text = re.sub(r'^(\s*\[\d+:\d{2}(?:\.\d{1,3})?\]\s*)+', '', line).strip()
+        m_lead = re.match(r'^((?:\[\d+:\d{2}(?:\.\d{1,3})?\]\s*)+)(.*)$', line)
+        if m_lead:
+            time_tags = re.findall(r'\[(\d+):(\d{2}(?:\.\d{1,3})?)\]', m_lead.group(1))
+            lyric_text = m_lead.group(2).strip()
             plain_text = re.sub(r'<\d+:\d{2}(?:\.\d{1,3})?>', '', lyric_text).strip()
 
             for m, s in time_tags:
                 total_sec = int(m) * 60 + float(s)
+                centis = round(total_sec * 100)
+                mm, rem = divmod(centis, 6000)
+                ss, cc = divmod(rem, 100)
+                ts = f'[{mm:02d}:{ss:02d}.{cc:02d}]'
                 # If lyric_text is present, add a space after the timestamp.
                 # If lyric_text is empty (synced empty line), preserve as an empty tag [mm:ss.xx]
-                if lyric_text:
-                    synced_line = f'[{int(m):02d}:{float(s):05.2f}] {lyric_text}'
-                else:
-                    synced_line = f'[{int(m):02d}:{float(s):05.2f}]'
+                synced_line = f'{ts} {lyric_text}' if lyric_text else ts
 
                 timed_entries.append((total_sec, synced_line, plain_text))
 
