@@ -10,8 +10,30 @@ let
   peerHosts = lib.zipAttrsWith (_: lib.concatLists) (
     lib.mapAttrsToList (host: ip: { ${ip} = [ host ]; }) cfg.peers
   );
-  validHostname = name: name != "localhost" && builtins.match "[^[:space:]]+" name != null;
-  validIp = ip: builtins.match "[0-9a-fA-F:.]+" ip != null;
+  validHostname =
+    name:
+    let
+      normalized = lib.toLower (lib.removeSuffix "." name);
+      label = "[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?";
+    in
+    normalized != "localhost"
+    && normalized != "localhost.localdomain"
+    && builtins.match "${label}(\\.${label})*\\.?" name != null;
+  ipv4Octet = "(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])";
+  ipv4Regex = "${ipv4Octet}(\\.${ipv4Octet}){3}";
+  ipv6Group = "[0-9a-fA-F]{1,4}";
+  ipv6Regex = lib.concatStringsSep "|" [
+    "(${ipv6Group}:){7}${ipv6Group}"
+    "(${ipv6Group}:){1,7}:"
+    "(${ipv6Group}:){1,6}:${ipv6Group}"
+    "(${ipv6Group}:){1,5}(:${ipv6Group}){1,2}"
+    "(${ipv6Group}:){1,4}(:${ipv6Group}){1,3}"
+    "(${ipv6Group}:){1,3}(:${ipv6Group}){1,4}"
+    "(${ipv6Group}:){1,2}(:${ipv6Group}){1,5}"
+    "${ipv6Group}:((:${ipv6Group}){1,6})"
+    ":((:${ipv6Group}){1,7}|:)"
+  ];
+  validIp = ip: builtins.match "(${ipv4Regex}|${ipv6Regex})" ip != null;
 in
 {
   options.custom.services.tailscale = {
