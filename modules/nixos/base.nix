@@ -103,7 +103,6 @@ in
       pkgs.inkscape
       pkgs.libnotify
       pkgs.obsidian
-      pkgs.pdf4qt
       pkgs.playerctl
       pkgs.qimgv
     ]
