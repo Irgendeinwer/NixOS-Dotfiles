@@ -188,7 +188,7 @@ ensure_ubuntu_keyring() {
   log "Fetching and verifying Ubuntu Archive signing key (${UBUNTU_ARCHIVE_KEY_FPR})..."
   GPG_TMP="$(mktemp -d)"
   chmod 0700 "${GPG_TMP}"
-  curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x${UBUNTU_ARCHIVE_KEY_FPR}" \
+  curl -fsSL --max-time 30 "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x${UBUNTU_ARCHIVE_KEY_FPR}" \
     | gpg --homedir "${GPG_TMP}" --batch --quiet --import
   if ! gpg --homedir "${GPG_TMP}" --batch --with-colons --fingerprint "${UBUNTU_ARCHIVE_KEY_FPR}" \
     | grep -Eq "^fpr:+${UBUNTU_ARCHIVE_KEY_FPR}:"; then
@@ -228,6 +228,10 @@ if machinectl status "${MACHINE}" >/dev/null 2>&1; then
     sleep 1
   done
   machinectl terminate "${MACHINE}" 2>/dev/null || true
+  for _ in {1..15}; do
+    machinectl status "${MACHINE}" >/dev/null 2>&1 || break
+    sleep 1
+  done
 fi
 
 NEED_BOOTSTRAP=0
@@ -427,7 +431,7 @@ ln -sf ../run/systemd/resolve/stub-resolv.conf "${MNT_DIR}/etc/resolv.conf"
 
 if [[ -n "${PUBKEY_LINE}" ]]; then
   AUTH_KEYS="${MNT_DIR}/home/hermes/.ssh/authorized_keys"
-  if ! grep -qxF "${PUBKEY_LINE}" "${AUTH_KEYS}"; then
+  if ! grep -qxF -- "${PUBKEY_LINE}" "${AUTH_KEYS}"; then
     printf '%s\n' "${PUBKEY_LINE}" >> "${AUTH_KEYS}"
   fi
   chroot "${MNT_DIR}" chown hermes:hermes /home/hermes/.ssh/authorized_keys
@@ -443,13 +447,19 @@ if [[ -d "${JUNIXSRV_SSH_DIR}" && -s "${HOST_ED25519_PUB}" ]]; then
   KNOWN_HOSTS="${JUNIXSRV_SSH_DIR}/known_hosts"
   SSH_OWNER="$(stat -c '%u:%g' "${JUNIXSRV_SSH_DIR}")"
   HOST_KEY_FIELDS="$(awk '{print $1, $2}' "${HOST_ED25519_PUB}")"
+  kh_tmp="$(mktemp "${JUNIXSRV_SSH_DIR}/.known_hosts.XXXXXX")"
   if [[ -f "${KNOWN_HOSTS}" ]]; then
-    grep -vE "^(${MACHINE}\\.local|${MACHINE})([ ,]|$)" "${KNOWN_HOSTS}" > "${KNOWN_HOSTS}.tmp" || true
-    mv -f "${KNOWN_HOSTS}.tmp" "${KNOWN_HOSTS}"
+    grep_rc=0
+    grep -vE "^(${MACHINE}\\.local|${MACHINE})([ ,]|$)" "${KNOWN_HOSTS}" > "${kh_tmp}" || grep_rc=$?
+    if [[ "${grep_rc}" -ne 0 && "${grep_rc}" -ne 1 ]]; then
+      rm -f "${kh_tmp}"
+      die "failed filtering existing ${KNOWN_HOSTS}"
+    fi
   fi
-  printf '%s.local,%s %s\n' "${MACHINE}" "${MACHINE}" "${HOST_KEY_FIELDS}" >> "${KNOWN_HOSTS}"
-  chown "${SSH_OWNER}" "${KNOWN_HOSTS}"
-  chmod 0600 "${KNOWN_HOSTS}"
+  printf '%s.local,%s %s\n' "${MACHINE}" "${MACHINE}" "${HOST_KEY_FIELDS}" >> "${kh_tmp}"
+  chown "${SSH_OWNER}" "${kh_tmp}"
+  chmod 0600 "${kh_tmp}"
+  mv -f "${kh_tmp}" "${KNOWN_HOSTS}"
   log "Pinned ${MACHINE}.local SSH host key into junixsrv known_hosts."
 fi
 
