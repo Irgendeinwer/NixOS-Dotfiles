@@ -29,8 +29,8 @@ lib.mkIf officeEnabled {
       completion-fg = p.fg0;
       completion-highlight-bg = p.accent;
       completion-highlight-fg = p.bg0;
-      indexbg = p.bg0;
-      indexfg = p.fg0;
+      index-bg = p.bg0;
+      index-fg = p.fg0;
       index-active-bg = p.accent;
       index-active-fg = p.bg0;
       recolor = "true";
