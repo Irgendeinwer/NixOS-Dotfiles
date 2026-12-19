@@ -1,0 +1,74 @@
+name: "Lint"
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    name: Static Analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Lix
+        uses: samueldr/lix-gha-installer-action@38852f089fdd2f5aabeec42c59c8d180bb8a15e9 # HEAD
+
+      - name: Run linters (pinned to flake.lock nixpkgs)
+        run: |
+          set -euo pipefail
+          nix shell --inputs-from . \
+            nixpkgs#statix \
+            nixpkgs#deadnix \
+            nixpkgs#actionlint \
+            nixpkgs#zizmor \
+            nixpkgs#shellcheck \
+            nixpkgs#ruff \
+            --command bash -euo pipefail <<'EOF'
+          echo "::group::statix"
+          statix check .
+          echo "::endgroup::"
+
+          echo "::group::deadnix"
+          deadnix --fail .
+          echo "::endgroup::"
+
+          echo "::group::actionlint"
+          actionlint
+          echo "::endgroup::"
+
+          echo "::group::zizmor"
+          zizmor --offline .
+          echo "::endgroup::"
+
+          # pkgs/scripts/*.sh are already checked with per-script exclusions in custom-scripts.
+          mapfile -d "" sh_files < <(git ls-files -z '*.sh' ':(exclude)pkgs/scripts/*.sh')
+          if [ "${#sh_files[@]}" -gt 0 ]; then
+            echo "::group::shellcheck"
+            shellcheck "${sh_files[@]}"
+            echo "::endgroup::"
+          fi
+
+          mapfile -d "" py_files < <(git ls-files -z '*.py')
+          if [ "${#py_files[@]}" -gt 0 ]; then
+            echo "::group::ruff check"
+            ruff check --no-cache --select E9,F "${py_files[@]}"
+            echo "::endgroup::"
+          fi
+          EOF
