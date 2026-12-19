@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Helpers are sourced dynamically and consume test globals defined below.
+# shellcheck disable=SC1090,SC2034
 set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -55,6 +57,7 @@ for status in 0 23; do
     start_private_log
     printf 'PRIVATE_STDOUT\n'
     printf 'PRIVATE_STDERR\n' >&2
+    # shellcheck disable=SC2016
     GIT_SSH_COMMAND=test-ssh NIX_SSHOPTS=test-options run_private "$BASH" -c '
       [[ "$GIT_SSH_COMMAND" == test-ssh && "$NIX_SSHOPTS" == test-options ]] || exit 70
       [[ ! -e /proc/self/fd/5 && ! -e /proc/self/fd/6 ]] || exit 71
@@ -109,6 +112,7 @@ fi
 set +e
 (
   set -e
+  # shellcheck disable=SC2329
   prepare_private_log() { :; }
   log_file="$tmpdir/nonexistent/last-run.log"
   stage=startup

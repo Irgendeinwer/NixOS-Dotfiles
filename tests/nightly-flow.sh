@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Helpers are sourced dynamically and consume test globals defined below.
+# shellcheck disable=SC1090,SC2034
 set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -90,7 +92,7 @@ ln -s /nix/store/test-unpublished "$tmpdir/staging/host-test"
 gcroots_dir="$tmpdir/gcroots"
 tmp_gcroots="$tmpdir/staging"
 activation_deferred=1
-host_label=test
+host_label="test"
 nix_env_bin="$tmpdir/nix-env"
 summary=""
 complete_nightly_run
@@ -117,7 +119,7 @@ grep -Fq 'activation was deferred' <<< "$summary"
 notify_enabled=1
 webhook_file="$tmpdir/webhook"
 printf 'https://discord.example/api/webhooks/test-secret\n' > "$webhook_file"
-host_label=test
+host_label="test"
 log_file="$tmpdir/last-run.log"
 activation_deferred=0
 tmp_gcroots=""
@@ -142,6 +144,7 @@ summary=""
   activation_deferred=0
   summary=""
   fetches=0
+  # shellcheck disable=SC2329
   repo_git() {
     if [[ "$1" == fetch ]]; then
       fetches=$((fetches + 1))

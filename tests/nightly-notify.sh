@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Helpers are sourced dynamically and consume test globals defined below.
+# shellcheck disable=SC1090,SC2034
 set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
