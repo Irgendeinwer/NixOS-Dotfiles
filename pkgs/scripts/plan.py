@@ -8,6 +8,7 @@ import base64
 import datetime as dt
 import fcntl
 import getpass
+import hashlib
 import html
 import json
 import os
@@ -2238,6 +2239,9 @@ class RadicaleClient:
     def put_event(self, uid: str, raw_ics: str, href: str | None = None) -> tuple[str, str]:
         col = self.ensure_calendar_collection()
         safe_name = re.sub(r"[^A-Za-z0-9._@-]", "_", uid)
+        if safe_name != uid:
+            suffix = hashlib.sha256(uid.encode("utf-8")).hexdigest()[:12]
+            safe_name = f"{safe_name[:120]}-{suffix}"
         target = href or f"{col}{safe_name}.ics"
         _, hdrs, _ = self._request(
             "PUT",
@@ -3069,6 +3073,7 @@ def opportunistic_background_sync(cfg: PlanConfig) -> None:
     try:
         subprocess.Popen(
             [sys.executable, "-B", str(Path(__file__).resolve()), "sync", "--quiet"],
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             start_new_session=True,
@@ -3360,6 +3365,8 @@ def run_rofi_hub(store: PlanStore) -> int:
             _prompt_decompose_steps(store, key, str(t_row["title"]))
         elif rc == 14:  # Alt+Return -> Action submenu
             _run_rofi_task_submenu(store, key)
+        return 0
+    if rc != 0:
         return 0
 
     if kind == "focus_done":
@@ -3875,7 +3882,9 @@ def cmd_agenda(store: PlanStore, as_json: bool = False) -> int:
 
     print(f"=== Day Plan · {plan.date:%A, %d.%m.%Y} ({plan.open_count} open) ===")
     if focus["active"]:
-        print(f"  [FOCUS] {focus['title']} (until {from_iso(focus['ends_at'], store.cfg.tz):%H:%M})")
+        end_dt = from_iso(focus["ends_at"], store.cfg.tz)
+        until_s = f"{end_dt:%H:%M}" if end_dt is not None else "?"
+        print(f"  [FOCUS] {focus['title']} (until {until_s})")
     for ev in plan.all_day_events:
         print(f"  [ALL DAY] {ev.summary}")
     merged = sorted(
