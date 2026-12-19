@@ -1,4 +1,4 @@
-final: prev: {
+_: prev: {
   # Add the hand-tuned MilkDrop remix to Feishin's bundled Butterchurn list.
   # This intentionally patches the version pinned by nixpkgs; refresh the patch
   # context when updating the nixpkgs input if Feishin moves this loader.

@@ -22,7 +22,7 @@ in
     # Build the Lix-adjacent tooling against Lix's Nix too. This used to
     # be a global overlay, applied even with Lix switched off.
     nixpkgs.overlays = [
-      (final: prev: {
+      (_: prev: {
         inherit (prev.lixPackageSets.stable)
           nixpkgs-review
           nix-eval-jobs
