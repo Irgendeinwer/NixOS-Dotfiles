@@ -59,6 +59,12 @@
             position = "auto";
             scale = 1;
           }
+          {
+            output = "HDMI-A-1";
+            mode = "preferred";
+            position = "auto-left";
+            scale = 1;
+          }
         ];
       };
       greetd.enable = true;
