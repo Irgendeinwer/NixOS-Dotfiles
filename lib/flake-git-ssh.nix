@@ -1,7 +1,14 @@
 { lib }:
 rec {
   validGithubRepo =
-    repo: builtins.match "[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+" repo != null && !(lib.hasSuffix ".git" repo);
+    repo:
+    let
+      parts = lib.splitString "/" repo;
+      validSegment = seg: seg != "." && seg != ".." && !(lib.hasPrefix "." seg);
+    in
+    builtins.match "[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+" repo != null
+    && !(lib.hasSuffix ".git" repo)
+    && lib.all validSegment parts;
 
   sanitizeRepoName = repo: builtins.replaceStrings [ "/" "." "-" ] [ "_" "_" "_" ] repo;
 
