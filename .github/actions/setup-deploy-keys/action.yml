@@ -19,7 +19,7 @@ runs:
       env:
         WALLPAPER_DEPLOY_KEY: ${{ inputs.wallpaper_deploy_key }}
         NIX_PRIVATE_DEPLOY_KEY: ${{ inputs.nix_private_deploy_key }}
-      run: |
+      run: | # zizmor: ignore[github-env] ssh_config path is strictly under RUNNER_TEMP
         set -euo pipefail
         ssh_dir="$RUNNER_TEMP/flake-deploy-keys"
         install -d -m 0700 "$ssh_dir"

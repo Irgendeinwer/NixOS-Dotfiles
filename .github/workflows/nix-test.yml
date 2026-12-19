@@ -28,7 +28,7 @@ jobs:
           persist-credentials: false
 
       - name: Configure private flake deploy keys
-        uses: ./.github/actions/setup-deploy-keys
+        uses: $/.github/actions/setup-deploy-keys
         with:
           wallpaper_deploy_key: ${{ secrets.WALLPAPER_DEPLOY_KEY }}
           nix_private_deploy_key: ${{ secrets.NIX_PRIVATE_DEPLOY_KEY }}
@@ -37,7 +37,7 @@ jobs:
         uses: samueldr/lix-gha-installer-action@38852f089fdd2f5aabeec42c59c8d180bb8a15e9 # HEAD
 
       - name: Verify flake
-        uses: ./.github/actions/verify-flake
+        uses: $/.github/actions/verify-flake
 
       - name: Remove temporary deploy keys
         if: always()
