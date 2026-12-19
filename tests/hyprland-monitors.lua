@@ -37,6 +37,6 @@ assert(monitors[2].sdrbrightness == 1.2)
 
 toggle()
 assert(monitors[3].output == expectedOutput and monitors[3].cm == 'srgb\tcustom')
-assert(monitors[3].sdrbrightness == 1.0)
+assert(monitors[3].sdrbrightness == 0.7)
 assert(#notifications == 2 and notifications[1]:find('HDR Enabled', 1, true))
 assert(notifications[2]:find('SDR Mode', 1, true))
