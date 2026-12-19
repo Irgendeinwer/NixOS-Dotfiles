@@ -1,0 +1,59 @@
+name: "Setup Private Flake Deploy Keys"
+description: "Configure per-repository SSH deploy key aliases and Git insteadOf rules in RUNNER_TEMP."
+
+inputs:
+  wallpaper_deploy_key:
+    description: "Read-only SSH deploy key for Irgendeinwer/wallpaper"
+    required: false
+    default: ""
+  nix_private_deploy_key:
+    description: "Read-only SSH deploy key for Irgendeinwer/nix-private"
+    required: false
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+    - name: Configure isolated SSH config and Git rewrites
+      shell: bash
+      env:
+        WALLPAPER_DEPLOY_KEY: ${{ inputs.wallpaper_deploy_key }}
+        NIX_PRIVATE_DEPLOY_KEY: ${{ inputs.nix_private_deploy_key }}
+      run: |
+        set -euo pipefail
+        ssh_dir="$RUNNER_TEMP/flake-deploy-keys"
+        install -d -m 0700 "$ssh_dir"
+        ssh_config="$ssh_dir/ssh_config"
+        umask 077
+        : > "$ssh_config"
+
+        add_deploy_key() {
+          local alias="$1" repo="$2" key_content="$3"
+          local key_file="$ssh_dir/id_${alias}"
+          if [ -z "$key_content" ]; then
+            echo "::warning title=Deploy key missing::Secret for ${repo} is empty; skipping SSH alias ${alias}."
+            return 0
+          fi
+          printf '%s\n' "$key_content" > "$key_file"
+          cat >> "$ssh_config" <<EOF
+        Host ${alias}
+          HostName github.com
+          HostKeyAlias github.com
+          User git
+          IdentityFile "${key_file}"
+          IdentitiesOnly yes
+          IdentityAgent none
+          BatchMode yes
+          UserKnownHostsFile "${GITHUB_WORKSPACE}/lib/github-known-hosts"
+          StrictHostKeyChecking yes
+          UpdateHostKeys no
+        EOF
+          git config --global --replace-all "url.ssh://git@${alias}/${repo}.insteadOf" "ssh://git@github.com/${repo}"
+          git config --global --add "url.ssh://git@${alias}/${repo}.insteadOf" "git@github.com:${repo}"
+        }
+
+        add_deploy_key github-wallpaper Irgendeinwer/wallpaper "$WALLPAPER_DEPLOY_KEY"
+        add_deploy_key github-nix-private Irgendeinwer/nix-private "$NIX_PRIVATE_DEPLOY_KEY"
+
+        printf 'GIT_SSH_COMMAND=ssh -F %q\n' "$ssh_config" >> "$GITHUB_ENV"
+        printf 'NIX_SSHOPTS=-F %q\n' "$ssh_config" >> "$GITHUB_ENV"
