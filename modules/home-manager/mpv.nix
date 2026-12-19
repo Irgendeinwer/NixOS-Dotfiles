@@ -88,7 +88,8 @@ lib.mkIf mediaEnabled {
     profiles =
       lib.optionalAttrs surroundEnabled {
         multichannel = {
-          profile-cond = "p[\"audio-params/channel-count\"] > 2";
+          profile-cond = "(p[\"audio-params/channel-count\"] or 0) > 2";
+          profile-restore = "copy";
           audio-device = "pipewire/effect_input.virtual-surround-7.1-hesuvi";
         };
       }
