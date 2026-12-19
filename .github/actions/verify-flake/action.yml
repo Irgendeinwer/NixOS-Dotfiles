@@ -1,0 +1,62 @@
+name: "Verify Flake"
+description: "Check Nix formatting, build all flake checks sequentially, and evaluate every NixOS host."
+
+inputs:
+  system:
+    description: "Target system attribute under flake checks"
+    required: false
+    default: "x86_64-linux"
+  check_format:
+    description: "Run nix fmt -- --ci before checks and host evaluations"
+    required: false
+    default: "true"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Check formatting
+      if: inputs.check_format == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        nix fmt -- --ci
+
+    - name: Test runtime helpers and module options
+      shell: bash
+      env:
+        TARGET_SYSTEM: ${{ inputs.system }}
+      run: |
+        set -euo pipefail
+        # Discover checks dynamically and build sequentially to bound runner RAM.
+        checks_out="$(nix eval --raw ".#checks.${TARGET_SYSTEM}" --apply 'cs: builtins.concatStringsSep "\n" (builtins.attrNames cs)')"
+        [ -n "$checks_out" ] || {
+          echo "::error::No checks found under .#checks.${TARGET_SYSTEM}" >&2
+          exit 1
+        }
+        while IFS= read -r check; do
+          [ -n "$check" ] || continue
+          echo "::group::check ${check}"
+          nix build ".#checks.${TARGET_SYSTEM}.${check}" --no-link --show-trace
+          echo "::endgroup::"
+        done <<< "$checks_out"
+
+    - name: Evaluate NixOS configurations
+      shell: bash
+      run: |
+        set -euo pipefail
+        hosts_out="$(nix eval --raw .#nixosConfigurations --apply 'hs: builtins.concatStringsSep "\n" (builtins.attrNames hs)')"
+        [ -n "$hosts_out" ] || {
+          echo "::error::No hosts found under .#nixosConfigurations" >&2
+          exit 1
+        }
+        while IFS= read -r host; do
+          [ -n "$host" ] || continue
+          echo "::group::eval ${host}"
+          nix eval ".#nixosConfigurations.${host}.config.system.build.toplevel.drvPath" --show-trace
+          echo "::endgroup::"
+          if [ "$(nix eval --json ".#nixosConfigurations.${host}.config" --apply 'c: c.custom.system.container.enable or false')" = "true" ]; then
+            echo "::group::eval ${host} container tarball"
+            nix eval ".#nixosConfigurations.${host}.config.system.build.tarball.drvPath" --show-trace
+            echo "::endgroup::"
+          fi
+        done <<< "$hosts_out"
