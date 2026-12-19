@@ -22,7 +22,7 @@ icon_for() {
     for name in "$class" "$lower"; do
       file="$dir/applications/$name.desktop"
       if [ -f "$file" ]; then
-        icon=$(sed -n 's/^Icon=//p' "$file" | head -n 1)
+        icon=$(sed -n '/^Icon=/{s/^Icon=//p;q}' "$file")
         break 2
       fi
     done
@@ -35,7 +35,7 @@ icon_for() {
         [ -f "$file" ] || continue
         if grep -qxF "StartupWMClass=$class" "$file" ||
           grep -qxF "StartupWMClass=$lower" "$file"; then
-          icon=$(sed -n 's/^Icon=//p' "$file" | head -n 1)
+          icon=$(sed -n '/^Icon=/{s/^Icon=//p;q}' "$file")
           break 2
         fi
       done
@@ -52,9 +52,9 @@ clients=$(hyprctl clients -j)
 # those last.
 mapfile -t rows < <(
   printf '%s' "$clients" | jq -r '
-    sort_by(if .focusHistoryID < 0 then 1048576 else .focusHistoryID end)
+    sort_by(if (.focusHistoryID // -1) < 0 then 1048576 else .focusHistoryID end)
     | .[]
-    | [.address, .class, (.title | gsub("[\\t\\n\\r]"; " "))]
+    | [(.address // ""), (.class // ""), ((.title // "") | gsub("[\\t\\n\\r]"; " "))]
     | @tsv'
 )
 
@@ -85,7 +85,7 @@ for row in "${rows[@]}"; do
   fi
 done
 
-rofi_args=(-dmenu -show-icons -format i -p "Windows")
+rofi_args=(-dmenu -no-custom -show-icons -format i -p "Windows")
 # Preselect the previously used window, so Enter switches straight back.
 if [ "${#rows[@]}" -gt 1 ]; then
   rofi_args+=(-selected-row 1)
@@ -103,5 +103,7 @@ selected=$(
   done | rofi "${rofi_args[@]}"
 ) || exit 0
 
-[ -n "$selected" ] || exit 0
-hyprctl dispatch "hl.dsp.focus({ window = 'address:${addrs[$selected]}' })"
+[[ "$selected" =~ ^[0-9]+$ ]] && ((selected < ${#addrs[@]})) || exit 0
+addr="${addrs[$selected]}"
+[[ "$addr" =~ ^0x[0-9a-fA-F]+$ ]] || exit 0
+hyprctl dispatch "hl.dsp.focus({ window = 'address:$addr' })"
