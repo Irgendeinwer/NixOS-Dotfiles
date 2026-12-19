@@ -93,7 +93,7 @@ rec {
           }
           {
             name = "GIT_CONFIG_VALUE_${toString i}";
-            value = pair.value;
+            inherit (pair) value;
           }
         ]) pairs
       )

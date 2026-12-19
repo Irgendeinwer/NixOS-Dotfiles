@@ -153,7 +153,7 @@ in
         yearly = 1;
       };
 
-      startAt = cfg.startAt;
+      inherit (cfg) startAt;
       persistentTimer = true;
       inhibitsSleep = true;
       doInit = true;

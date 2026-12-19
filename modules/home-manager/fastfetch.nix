@@ -60,9 +60,9 @@ in
           output = p.fg0;
         };
         percent.color = {
-          green = p.green;
-          yellow = p.yellow;
-          red = p.red;
+          inherit (p) green;
+          inherit (p) yellow;
+          inherit (p) red;
         };
       };
       modules = [

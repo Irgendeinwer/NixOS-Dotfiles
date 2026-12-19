@@ -81,7 +81,7 @@ in
           # Boot: Auto-login into configured command (e.g. Hyprland)
           initial_session = {
             command = cfg.initialSessionCommand;
-            user = cfg.user;
+            inherit (cfg) user;
           };
 
           # Logout Fallback: Clean, riced tuigreet TUI

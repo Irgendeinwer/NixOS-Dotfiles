@@ -29,9 +29,9 @@ in
   config = lib.mkIf cfg.enable {
     services.immich = {
       enable = true;
-      openFirewall = cfg.openFirewall;
-      host = cfg.host;
-      mediaLocation = cfg.mediaLocation;
+      inherit (cfg) openFirewall;
+      inherit (cfg) host;
+      inherit (cfg) mediaLocation;
     };
   };
 }

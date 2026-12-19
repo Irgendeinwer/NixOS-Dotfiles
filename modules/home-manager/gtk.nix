@@ -57,14 +57,14 @@ let
 
   # libadwaita's accent presets, used when an app follows the system accent
   accentPresets = {
-    blue = p.blue;
+    inherit (p) blue;
     teal = p.aqua;
-    green = p.green;
-    yellow = p.yellow;
-    orange = p.orange;
-    red = p.red;
+    inherit (p) green;
+    inherit (p) yellow;
+    inherit (p) orange;
+    inherit (p) red;
     pink = p.purple;
-    purple = p.purple;
+    inherit (p) purple;
     slate = p.grey1;
   };
 

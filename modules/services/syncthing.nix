@@ -138,7 +138,7 @@ in
       enable = true;
       openDefaultPorts = cfg.openFirewall;
       group = "users";
-      user = cfg.user;
+      inherit (cfg) user;
       dataDir = "/home/${cfg.user}";
       configDir = "/home/${cfg.user}/.config/syncthing";
       # Local-only: the firewall does not expose the web GUI port (8384).

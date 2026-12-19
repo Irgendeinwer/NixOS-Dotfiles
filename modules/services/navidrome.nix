@@ -83,7 +83,7 @@ in
 
     services.navidrome = {
       enable = true;
-      openFirewall = cfg.openFirewall;
+      inherit (cfg) openFirewall;
       settings = {
         Address = formatBindHost cfg.host;
         Port = cfg.port;

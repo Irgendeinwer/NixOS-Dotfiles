@@ -140,7 +140,7 @@ let
     name: prj:
     lib.nameValuePair (projectLocation name prj) {
       proxyPass = projectProxyPass prj;
-      proxyWebsockets = prj.proxyWebsockets;
+      inherit (prj) proxyWebsockets;
     }
   ) activeProjects;
 
