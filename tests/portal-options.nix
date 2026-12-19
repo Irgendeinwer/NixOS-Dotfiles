@@ -182,6 +182,35 @@ let
     };
   };
 
+  subdomainCollidesPrimary = evalPortal {
+    custom.services.portal = {
+      enable = true;
+      serverName = "app.junixsrv.internal";
+      services.app = {
+        title = "App";
+        subdomain = "app";
+        proxyPass = "http://127.0.0.1:19004";
+      };
+    };
+  };
+
+  iconsDirCollision = evalPortal {
+    custom.services.portal = {
+      enable = true;
+      extraLocations."/icons".proxyPass = "http://127.0.0.1:19005";
+    };
+  };
+
+  invalidIcon = evalPortal {
+    custom.services.portal = {
+      enable = true;
+      services.badicon = {
+        title = "BadIcon";
+        icon = "does-not-exist";
+      };
+    };
+  };
+
   hasFailedAssertion =
     prefix: cfg: lib.any (a: !a.assertion && lib.hasPrefix prefix a.message) cfg.assertions;
 
@@ -257,6 +286,9 @@ assert hasFailedAssertion "custom.services.portal.services:" multiTargetService;
 assert hasFailedAssertion "custom.services.portal.services:" duplicateSubdomain;
 assert hasFailedAssertion "custom.services.portal.services:" subdomainWithoutProxy;
 assert hasFailedAssertion "custom.services.portal.services:" subdomainBothProxyAndRoot;
+assert hasFailedAssertion "custom.services.portal.services:" subdomainCollidesPrimary;
+assert hasFailedAssertion "custom.services.portal:" iconsDirCollision;
+assert !(builtins.tryEval invalidIcon.custom.services.portal.services.badicon.icon).success;
 assert serverHost.services.nginx.enable;
 assert serverVhost.forceSSL;
 assert builtins.elem 80 serverHost.networking.firewall.allowedTCPPorts;
@@ -282,7 +314,8 @@ assert !(builtins.elem pkgs.playwright-mcp serverHost.environment.systemPackages
 assert !(builtins.elem 4000 serverHost.networking.firewall.allowedTCPPorts);
 assert serverHost.custom.services.portal.services.litellm.port == null;
 assert serverHost.custom.services.portal.services.litellm.location == null;
-pkgs.runCommand "portal-host-options" { } ''
+pkgs.runCommand "portal-host-options" { nativeBuildInputs = [ pkgs.jq ]; } ''
+  test "$(jq -r '.services[] | select(.id == "project-raw-uri") | .scheme' ${httpVhost.root}/portal-config.json)" = "http"
   test -f ${serverVhost.root}/index.html
   test -f ${serverVhost.root}/style.css
   test -f ${serverVhost.root}/app.js

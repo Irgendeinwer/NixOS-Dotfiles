@@ -92,34 +92,46 @@ let
     title = if prj.title != null then prj.title else name;
     inherit (prj)
       description
+      category
       badge
       icon
       order
       ;
-    category = prj.category;
     systemdUnit = projectUnit name prj;
     hintCommand = null;
     location = projectLocation name prj;
     fallbackPath = null;
     vhost = null;
     port = null;
-    scheme = "https";
+    scheme = if cfg.tls.enable then "https" else "http";
     path = "/";
     url = null;
   }) activeProjects;
 
   allCards = serviceCards ++ projectCards;
 
+  mkExtraConfig =
+    s:
+    lib.optionalAttrs (s.extraProxyConfig != "") {
+      extraConfig = s.extraProxyConfig;
+    };
+
+  tlsVhostAttrs = {
+    forceSSL = cfg.tls.enable;
+    sslCertificate = lib.mkIf cfg.tls.enable tlsCertPath;
+    sslCertificateKey = lib.mkIf cfg.tls.enable tlsKeyPath;
+    extraConfig = lib.optionalString cfg.tls.enable ''
+      ssl_stapling off;
+    '';
+  };
+
   proxiedServiceLocations = lib.mapAttrs' (
     _: s:
     lib.nameValuePair s.location (
       {
-        proxyPass = s.proxyPass;
-        proxyWebsockets = s.proxyWebsockets;
+        inherit (s) proxyPass proxyWebsockets;
       }
-      // lib.optionalAttrs (s.extraProxyConfig != "") {
-        extraConfig = s.extraProxyConfig;
-      }
+      // mkExtraConfig s
     )
   ) (lib.filterAttrs (_: s: s.proxyPass != null && s.location != null) activeServices);
 
@@ -134,31 +146,19 @@ let
   subdomainVirtualHosts = lib.mapAttrs' (
     _: s:
     lib.nameValuePair "${s.subdomain}.${cfg.domainSuffix}" (
-      {
-        forceSSL = cfg.tls.enable;
-        sslCertificate = lib.mkIf cfg.tls.enable tlsCertPath;
-        sslCertificateKey = lib.mkIf cfg.tls.enable tlsKeyPath;
-        extraConfig = lib.optionalString cfg.tls.enable ''
-          ssl_stapling off;
-        '';
-      }
+      tlsVhostAttrs
       // lib.optionalAttrs (s.webRoot != null) {
         root = "${s.webRoot}";
         locations."/" = {
           tryFiles = "$uri /index.html";
         }
-        // lib.optionalAttrs (s.extraProxyConfig != "") {
-          extraConfig = s.extraProxyConfig;
-        };
+        // mkExtraConfig s;
       }
       // lib.optionalAttrs (s.proxyPass != null) {
         locations."/" = {
-          proxyPass = s.proxyPass;
-          proxyWebsockets = s.proxyWebsockets;
+          inherit (s) proxyPass proxyWebsockets;
         }
-        // lib.optionalAttrs (s.extraProxyConfig != "") {
-          extraConfig = s.extraProxyConfig;
-        };
+        // mkExtraConfig s;
       }
     )
   ) subdomainServices;
@@ -171,6 +171,10 @@ let
     ++ builtins.attrNames cfg.extraLocations;
 
   allSubdomains = map (s: s.subdomain) (builtins.attrValues subdomainServices);
+  subdomainHosts = map (s: "${s.subdomain}.${cfg.domainSuffix}") (
+    builtins.attrValues subdomainServices
+  );
+  primaryHosts = [ cfg.serverName ] ++ cfg.serverAliases;
 
   managedProjects = lib.filterAttrs (_: prj: prj.execStart != null) activeProjects;
 
@@ -951,24 +955,22 @@ let
     </html>
   '';
 
-  webRoot = pkgs.runCommand "junix-portal-webroot" { } ''
-    mkdir -p "$out/icons"
-    ln -s ${indexHtml} "$out/index.html"
-    ln -s ${styleCss} "$out/style.css"
-    ln -s ${./scripts/portal-app.js} "$out/app.js"
-    ln -s ${portalConfigJson} "$out/portal-config.json"
-    ln -s ${../../assets/icon.svg} "$out/icon.svg"
-    ln -s ${faviconSvg} "$out/favicon.svg"
-    ln -s ${iconSvgs.music} "$out/icons/music.svg"
-    ln -s ${iconSvgs.sync} "$out/icons/sync.svg"
-    ln -s ${iconSvgs.package} "$out/icons/package.svg"
-    ln -s ${iconSvgs.code} "$out/icons/code.svg"
-    ln -s ${iconSvgs.globe} "$out/icons/globe.svg"
-    ln -s ${iconSvgs.tasks} "$out/icons/tasks.svg"
-    ln -s ${iconSvgs.calendar} "$out/icons/calendar.svg"
-    ln -s ${iconSvgs.chat} "$out/icons/chat.svg"
-    ln -s ${iconSvgs.bot} "$out/icons/bot.svg"
-  '';
+  iconNames = builtins.attrNames iconSvgs;
+  iconType = lib.types.enum iconNames;
+
+  webRoot = pkgs.linkFarm "junix-portal-webroot" (
+    lib.mapAttrsToList (name: path: { inherit name path; }) (
+      {
+        "index.html" = indexHtml;
+        "style.css" = styleCss;
+        "app.js" = ./scripts/portal-app.js;
+        "portal-config.json" = portalConfigJson;
+        "icon.svg" = ../../assets/icon.svg;
+        "favicon.svg" = faviconSvg;
+      }
+      // lib.mapAttrs' (name: svg: lib.nameValuePair "icons/${name}.svg" svg) iconSvgs
+    )
+  );
 
   serviceSubmodule = lib.types.submodule {
     options = {
@@ -1002,11 +1004,10 @@ let
       };
 
       icon = lib.mkOption {
-        type = lib.types.nonEmptyStr;
+        type = iconType;
         default = "globe";
         description = ''
-          Built-in icon identifier (`music`, `sync`, `package`, `code`, `globe`,
-          `tasks`, `calendar`, `chat`, `bot`).
+          Built-in icon identifier (${lib.concatMapStringsSep ", " (k: "`${k}`") iconNames}).
         '';
       };
 
@@ -1150,9 +1151,11 @@ let
       };
 
       icon = lib.mkOption {
-        type = lib.types.nonEmptyStr;
+        type = iconType;
         default = "code";
-        description = "Built-in icon identifier.";
+        description = ''
+          Built-in icon identifier (${lib.concatMapStringsSep ", " (k: "`${k}`") iconNames}).
+        '';
       };
 
       order = lib.mkOption {
@@ -1477,12 +1480,17 @@ in
           message = "custom.services.portal.services: duplicate subdomain across active services.";
         }
         {
+          assertion = lib.all (h: !(builtins.elem h primaryHosts)) subdomainHosts;
+          message = "custom.services.portal.services: subdomain virtual host must not collide with serverName or serverAliases.";
+        }
+        {
           assertion = lib.all (
             loc:
             let
               norm = lib.removePrefix "= " loc;
             in
             lib.hasPrefix "/" norm
+            && norm != "/icons"
             && !(lib.hasPrefix "/icons/" norm)
             && !(builtins.elem norm reservedLocations)
             && !(builtins.elem loc reservedLocations)
@@ -1564,16 +1572,10 @@ in
         recommendedGzipSettings = lib.mkDefault true;
 
         virtualHosts = {
-          ${cfg.serverName} = {
+          ${cfg.serverName} = tlsVhostAttrs // {
             default = true;
             inherit (cfg) serverAliases;
-            forceSSL = cfg.tls.enable;
-            sslCertificate = lib.mkIf cfg.tls.enable tlsCertPath;
-            sslCertificateKey = lib.mkIf cfg.tls.enable tlsKeyPath;
             root = "${webRoot}";
-            extraConfig = lib.optionalString cfg.tls.enable ''
-              ssl_stapling off;
-            '';
             locations = {
               "/" = {
                 index = "index.html";
@@ -1602,7 +1604,7 @@ in
 
       systemd.services = {
         junix-portal-status = {
-          description = "Read-only JSON status daemon for junixsrv overview portal";
+          description = "Read-only JSON status daemon for ${config.networking.hostName} overview portal";
           wantedBy = [ "multi-user.target" ];
           after = [ "network.target" ];
           serviceConfig = {
