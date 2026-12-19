@@ -34,8 +34,8 @@ jobs:
           wallpaper_deploy_key: ${{ secrets.WALLPAPER_DEPLOY_KEY }}
           nix_private_deploy_key: ${{ secrets.NIX_PRIVATE_DEPLOY_KEY }}
 
-      - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@e50d5f73bfe71c2dd0aa4218de8f4afa59f8f81d # v16
+      - name: Install Lix
+        uses: samueldr/lix-gha-installer-action@38852f089fdd2f5aabeec42c59c8d180bb8a15e9 # HEAD
 
       - name: Update flake inputs
         id: flake-update
@@ -58,7 +58,7 @@ jobs:
 
       - name: Commit and push changes
         if: steps.flake-update.outputs.changed == 'true'
-        uses: stefanzweifel/git-auto-commit-action@b863ae1933cb653a53c021fe36dbb774e1fb9403 # v5.2.0
+        uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7.3.1
         with:
           commit_message: "chore(flake): update inputs"
           file_pattern: "flake.lock"
