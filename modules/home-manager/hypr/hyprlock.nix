@@ -38,30 +38,45 @@ let
     OUT="$CACHE_DIR/hyprlock-art.png"
     URL_CACHE="$CACHE_DIR/hyprlock-art.url"
 
-    if [ ! -f "$OUT" ] || [ "$(cat "$URL_CACHE" 2>/dev/null)" != "$ART" ]; then
+    if [ ! -f "$OUT" ] || [ "$(${pkgs.coreutils}/bin/cat "$URL_CACHE" 2>/dev/null)" != "$ART" ]; then
+      DL=""
+      TMP_OUT=""
+      TMP_URL=""
+      cleanup() {
+        ${pkgs.coreutils}/bin/rm -f "$DL" "$TMP_OUT" "$TMP_URL"
+      }
+      trap cleanup EXIT
+
       SRC=""
       case "$ART" in
         http://*|https://*)
-          DL="$CACHE_DIR/hyprlock-art-download"
-          rm -f "$DL"
-          if ${pkgs.curl}/bin/curl -fs --max-time 2 "$ART" -o "$DL" 2>/dev/null; then
+          DL="$(${pkgs.coreutils}/bin/mktemp "$CACHE_DIR/hyprlock-art-dl.XXXXXX")"
+          if ${pkgs.curl}/bin/curl -fsL --max-time 2 "$ART" -o "$DL" 2>/dev/null; then
             SRC="$DL"
           fi
           ;;
         file://*)
-          SRC="''${ART#file://}"
+          SRC="$(${pkgs.python3}/bin/python3 -c 'import sys, urllib.parse; u = urllib.parse.urlparse(sys.argv[1]); print(urllib.parse.unquote(u.path) if u.scheme == "file" and u.netloc in ("", "localhost") else "")' "$ART" 2>/dev/null || true)"
+          ;;
+        /*)
+          SRC="$ART"
           ;;
         *)
-          SRC="$ART"
+          SRC=""
           ;;
       esac
       # 224px for the 112px widget, so it stays sharp scaled down
-      if [ -n "$SRC" ] && [ -f "$SRC" ] && ${pkgs.imagemagick}/bin/magick "$SRC" -resize "224x224^" -gravity center -extent 224x224 "$OUT" 2>/dev/null; then
-        echo "$ART" > "$URL_CACHE"
+      TMP_OUT="$(${pkgs.coreutils}/bin/mktemp "$CACHE_DIR/hyprlock-art.XXXXXX")"
+      if [ -n "$SRC" ] && [ -f "$SRC" ] && ${pkgs.imagemagick}/bin/magick "$SRC" -resize "224x224^" -gravity center -extent 224x224 "png:$TMP_OUT" 2>/dev/null; then
+        TMP_URL="$(${pkgs.coreutils}/bin/mktemp "$CACHE_DIR/hyprlock-art-url.XXXXXX")"
+        printf '%s\n' "$ART" > "$TMP_URL"
+        ${pkgs.coreutils}/bin/mv -f "$TMP_OUT" "$OUT"
+        ${pkgs.coreutils}/bin/mv -f "$TMP_URL" "$URL_CACHE"
+        TMP_OUT=""
+        TMP_URL=""
       else
-        # No usable art for this track: blank rather than stale art
-        rm -f "$OUT"
-        echo "$ART" > "$URL_CACHE"
+        # Remove stale art, but do not cache failures so transient network errors retry.
+        ${pkgs.coreutils}/bin/rm -f "$OUT" "$URL_CACHE"
       fi
     fi
 
@@ -77,7 +92,7 @@ let
     TITLE=$(${pkgs.playerctl}/bin/playerctl metadata --format '{{title}}' 2>/dev/null)
     if [ -n "$TITLE" ]; then
       [ ''${#TITLE} -gt 22 ] && TITLE="''${TITLE:0:20}…"
-      echo "$TITLE" | ${pkgs.gnused}/bin/sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'
+      printf '%s\n' "$TITLE" | ${pkgs.gnused}/bin/sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'
     else
       echo "No media playing"
     fi
@@ -96,7 +111,7 @@ let
         TEXT="$ALBUM"
       fi
       [ ''${#TEXT} -gt 27 ] && TEXT="''${TEXT:0:25}…"
-      echo "$TEXT" | ${pkgs.gnused}/bin/sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'
+      printf '%s\n' "$TEXT" | ${pkgs.gnused}/bin/sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'
     else
       echo "Playerctl idle"
     fi
@@ -113,6 +128,8 @@ let
 
     if [ -n "$POS_STR" ] && [ "$LEN_US" -gt 0 ] 2>/dev/null; then
       PCT=$(( POS_US * 100 / LEN_US ))
+      [ "$PCT" -lt 0 ] && PCT=0
+      [ "$PCT" -gt 100 ] && PCT=100
       BAR_LEN=8
       FILLED=$(( PCT * BAR_LEN / 100 ))
       UNFILLED=$(( BAR_LEN - FILLED ))
@@ -197,7 +214,7 @@ let
       [ "$STATUS" = "Charging" ] && ICON="󰂄" || ICON="󰁹"
       echo "$ICON  $BAT% ($STATUS)"
     else
-      echo "󰌢  $(${pkgs.nettools}/bin/hostname 2>/dev/null || ${pkgs.coreutils}/bin/cat /etc/hostname 2>/dev/null || uname -n)  •  x86_64"
+      echo "󰌢  $(${pkgs.nettools}/bin/hostname 2>/dev/null || ${pkgs.coreutils}/bin/cat /etc/hostname 2>/dev/null || ${pkgs.coreutils}/bin/uname -n)  •  x86_64"
     fi
   '';
 
