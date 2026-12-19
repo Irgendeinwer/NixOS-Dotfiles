@@ -5,69 +5,59 @@ name: "Nix Auto-Update (Manual Fallback)"
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: nix-update
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
   update:
     name: Update Flake Lockfile
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Configure private flake deploy keys
-        env:
-          WALLPAPER_DEPLOY_KEY: ${{ secrets.WALLPAPER_DEPLOY_KEY }}
-          NIX_PRIVATE_DEPLOY_KEY: ${{ secrets.NIX_PRIVATE_DEPLOY_KEY }}
-        run: |
-          install -d -m 0700 "$HOME/.ssh"
-          umask 077
-          add_deploy_key() {
-            local alias="$1" repo="$2" key_content="$3"
-            local key_file="$HOME/.ssh/id_${alias}"
-            [ -n "$key_content" ] || return 0
-            printf '%s\n' "$key_content" > "$key_file"
-            cat >> "$HOME/.ssh/config" <<EOF
-          Host ${alias}
-            HostName github.com
-            HostKeyAlias github.com
-            User git
-            IdentityFile ${key_file}
-            IdentitiesOnly yes
-            IdentityAgent none
-            BatchMode yes
-            UserKnownHostsFile ${GITHUB_WORKSPACE}/lib/github-known-hosts
-            StrictHostKeyChecking yes
-            UpdateHostKeys no
-          EOF
-            git config --global --replace-all "url.ssh://git@${alias}/${repo}.insteadOf" "ssh://git@github.com/${repo}"
-            git config --global --add "url.ssh://git@${alias}/${repo}.insteadOf" "git@github.com:${repo}"
-          }
-          add_deploy_key github-wallpaper Irgendeinwer/wallpaper "$WALLPAPER_DEPLOY_KEY"
-          add_deploy_key github-nix-private Irgendeinwer/nix-private "$NIX_PRIVATE_DEPLOY_KEY"
+        uses: ./.github/actions/setup-deploy-keys
+        with:
+          wallpaper_deploy_key: ${{ secrets.WALLPAPER_DEPLOY_KEY }}
+          nix_private_deploy_key: ${{ secrets.NIX_PRIVATE_DEPLOY_KEY }}
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@e50d5f73bfe71c2dd0aa4218de8f4afa59f8f81d # v16
 
       - name: Update flake inputs
-        run: nix flake update
+        id: flake-update
+        run: |
+          set -euo pipefail
+          nix flake update
+          if git diff --quiet flake.lock; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Evaluate junixos
-        run: nix eval .#nixosConfigurations.junixos.config.system.build.toplevel.drvPath --show-trace
+      - name: Verify updated flake
+        if: steps.flake-update.outputs.changed == 'true'
+        uses: ./.github/actions/verify-flake
 
-      - name: Evaluate junixbook
-        run: nix eval .#nixosConfigurations.junixbook.config.system.build.toplevel.drvPath --show-trace
-
-      - name: Evaluate junixsrv
-        run: nix eval .#nixosConfigurations.junixsrv.config.system.build.toplevel.drvPath --show-trace
-
-      - name: Evaluate portals
-        run: nix eval .#nixosConfigurations.portals.config.system.build.toplevel.drvPath --show-trace
-
-      - name: Evaluate junixsrv container tarball
-        run: nix eval .#nixosConfigurations.junixsrv.config.system.build.tarball.drvPath --show-trace
+      - name: Remove temporary deploy keys
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/flake-deploy-keys"
 
       - name: Commit and push changes
+        if: steps.flake-update.outputs.changed == 'true'
         uses: stefanzweifel/git-auto-commit-action@b863ae1933cb653a53c021fe36dbb774e1fb9403 # v5.2.0
         with:
           commit_message: "chore(flake): update inputs"
