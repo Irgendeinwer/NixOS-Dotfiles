@@ -64,12 +64,41 @@ truncate_bytes() {
   local value="$1"
   local max_bytes="$2"
   local byte_count
-  byte_count=$(printf '%s' "$value" | wc -c)
-  if [ "$byte_count" -gt "$max_bytes" ]; then
-    printf '%s' "$value" | head -c "$max_bytes"
-  else
+  byte_count=$(LC_ALL=C printf '%s' "$value" | wc -c)
+  if [ "$byte_count" -le "$max_bytes" ]; then
     printf '%s' "$value"
+    return 0
   fi
+  # Cut at max_bytes, then drop any incomplete trailing UTF-8 sequence.
+  local LC_ALL=C out
+  out=$(printf '%s' "$value" | head -c "$max_bytes")
+  local cont=0 last byte need
+  while [ -n "$out" ]; do
+    last="${out: -1}"
+    printf -v byte '%d' "'$last"
+    if [ "$byte" -lt 128 ]; then
+      break
+    elif [ "$byte" -ge 128 ] && [ "$byte" -le 191 ]; then
+      cont=$((cont + 1))
+      out="${out%?}"
+    else
+      need=0
+      if [ "$byte" -ge 194 ] && [ "$byte" -le 223 ]; then
+        need=1
+      elif [ "$byte" -ge 224 ] && [ "$byte" -le 239 ]; then
+        need=2
+      elif [ "$byte" -ge 240 ] && [ "$byte" -le 244 ]; then
+        need=3
+      fi
+      if [ "$need" -gt 0 ] && [ "$cont" -eq "$need" ]; then
+        out=$(printf '%s' "$value" | head -c "$max_bytes")
+      else
+        out="${out%?}"
+      fi
+      break
+    fi
+  done
+  printf '%s' "$out"
 }
 
 # Folder artist for an album. Semicolon and double-slash are treated as
@@ -153,7 +182,7 @@ load_tags() {
 
 get_opus_source_tag() {
   local file="$1"
-  opustags --list "$file" 2>/dev/null | grep -i "^SOURCE_FILENAME=" | cut -d= -f2- || true
+  opustags --list "$file" 2>/dev/null | grep -i "^SOURCE_FILENAME=" | head -n 1 | cut -d= -f2- || true
 }
 
 # already_imported <output path>: succeeds when that file already
@@ -313,14 +342,14 @@ for archive in *.[zZ][iI][pP] *.7[zZ] *.[rR][aA][rR]; do
   # --- PRESERVE NFO & COVER ---
   nfo_source=$(find "$temp_dir" -type f -iname "*.nfo" -print -quit)
   if [ -n "$nfo_source" ]; then
-    cp "$nfo_source" "$target_dir/album.nfo"
+    cp --no-preserve=mode "$nfo_source" "$target_dir/album.nfo"
     echo "   📄 Preserved: album.nfo"
   fi
 
   external_cover=$(find "$temp_dir" -type f \( -iname 'cover.jpg' -o -iname 'cover.jpeg' -o -iname 'cover.png' -o -iname 'folder.jpg' -o -iname 'folder.png' -o -iname 'front.jpg' -o -iname 'album.jpg' \) -print -quit)
   if [ -n "$external_cover" ]; then
-    extension="${external_cover##*.}"
-    cp "$external_cover" "$target_dir/cover.${extension}"
+    extension=$(printf '%s' "${external_cover##*.}" | tr '[:upper:]' '[:lower:]')
+    cp --no-preserve=mode "$external_cover" "$target_dir/cover.${extension}"
     echo "   🖼️ Preserved: cover.${extension}"
   fi
   # ----------------------------
@@ -547,8 +576,8 @@ for archive in *.[zZ][iI][pP] *.7[zZ] *.[rR][aA][rR]; do
     fi
 
     if [ "$skip_file" = true ]; then continue; fi
-    tmp_path="$target_dir/.tmp_$$_$(basename "$final_path")"
-    rm -f "$tmp_path"
+    tmp_path=$(mktemp "$target_dir/.zip2opus.XXXXXX.opus")
+    chmod 0644 "$tmp_path"
 
     # Handle the file copy or transcode branch depending on original format
     file_ext="${audio_filename##*.}"
@@ -556,7 +585,7 @@ for archive in *.[zZ][iI][pP] *.7[zZ] *.[rR][aA][rR]; do
 
     if [ "$file_ext_lc" = "opus" ]; then
       # Copy file directly to avoid generational loss from re-encoding
-      if ! cp "$audio_path" "$tmp_path"; then
+      if ! cp --no-preserve=mode "$audio_path" "$tmp_path"; then
         echo "   ❌ Copy Failed: $audio_filename"
         rm -f "$tmp_path"
         continue
@@ -624,7 +653,7 @@ for archive in *.[zZ][iI][pP] *.7[zZ] *.[rR][aA][rR]; do
     lrc_source="${audio_path%.*}.lrc"
     [ -f "$lrc_source" ] || lrc_source="${audio_path%.*}.LRC"
     if [ -f "$lrc_source" ]; then
-      cp "$lrc_source" "$target_dir/$(basename "${final_path%.opus}").lrc"
+      cp --no-preserve=mode "$lrc_source" "$target_dir/$(basename "${final_path%.opus}").lrc"
     fi
 
     mv "$tmp_path" "$final_path"
@@ -634,6 +663,7 @@ for archive in *.[zZ][iI][pP] *.7[zZ] *.[rR][aA][rR]; do
   done < <(find_audio "$temp_dir" -print0 | LC_ALL=C sort -z)
 
   rm -rf "$temp_dir"
+  temp_dir=""
   echo "---------------------------------------------------"
 done
 
