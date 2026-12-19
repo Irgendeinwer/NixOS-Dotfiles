@@ -1,0 +1,3 @@
+# NixOS modules idiomatically group dotted paths by concern (boot.*, home.*,
+# services.*, systemd.*), including generated hardware-configuration.nix files.
+disabled = ["repeated_keys"]
