@@ -122,6 +122,7 @@ let
     sslCertificateKey = lib.mkIf cfg.tls.enable tlsKeyPath;
     extraConfig = lib.optionalString cfg.tls.enable ''
       ssl_stapling off;
+      ssl_stapling_verify off;
     '';
   };
 
