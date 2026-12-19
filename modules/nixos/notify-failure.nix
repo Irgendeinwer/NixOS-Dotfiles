@@ -4,6 +4,28 @@
   pkgs,
   ...
 }:
+let
+  notifyFailedUnit = pkgs.writeShellApplication {
+    name = "notify-failed-unit";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.libnotify
+    ];
+    text = ''
+      unit="$1"
+      uid="$(id -u)"
+      runtime_dir="/run/user/$uid"
+      bus="$runtime_dir/bus"
+
+      # Skip gracefully if the target user has no active systemd/D-Bus session.
+      [ -S "$bus" ] || exit 0
+
+      export XDG_RUNTIME_DIR="$runtime_dir"
+      export DBUS_SESSION_BUS_ADDRESS="unix:path=$bus"
+      exec notify-send -u critical -a systemd "Unit failed: $unit" "See: journalctl -u $unit"
+    '';
+  };
+in
 {
   # Template service that units opt into with
   #   unitConfig.OnFailure = [ "notify-failure@%N.service" ];
@@ -17,7 +39,7 @@
       serviceConfig = {
         Type = "oneshot";
         User = config.custom.user;
-        ExecStart = "${lib.getExe pkgs.libnotify} -u critical -a systemd \"Unit failed: %i\" \"See: journalctl -u %i\"";
+        ExecStart = "${lib.getExe notifyFailedUnit} %i";
       };
     };
   };
