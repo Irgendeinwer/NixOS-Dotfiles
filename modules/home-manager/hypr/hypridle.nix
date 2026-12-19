@@ -24,7 +24,7 @@ lib.mkIf hyprlandEnabled {
     enable = true;
     settings = {
       general = {
-        lock_cmd = "pidof hyprlock || ${hyprlock}";
+        lock_cmd = "${pkgs.procps}/bin/pidof hyprlock || ${hyprlock}";
 
         before_sleep_cmd = "${loginctl} lock-session";
 
