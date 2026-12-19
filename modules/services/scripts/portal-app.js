@@ -16,7 +16,8 @@
   const state = {
     config: null,
     status: null,
-    timerId: null
+    timerId: null,
+    inFlight: false
   };
 
   function el(tag, className, text) {
@@ -27,7 +28,7 @@
   }
 
   function resolveIconSrc(icon) {
-    if (typeof icon === "string" && (icon.startsWith("/") || icon.startsWith("data:image/"))) {
+    if (typeof icon === "string" && icon.startsWith("/") && !icon.startsWith("//")) {
       return icon;
     }
     const key = BUILTIN_ICONS.has(icon) ? icon : "globe";
@@ -88,9 +89,11 @@
     return /^(?:\d{1,3}\.){3}\d{1,3}$/.test(hostname);
   }
 
+  const TAILSCALE_IP_RE = /^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}$/;
+
   function detectNetworkLabel(hostname) {
     if (hostname.endsWith(".local")) return "LAN mDNS";
-    if (hostname.endsWith(".internal") || hostname.startsWith("100.")) return "Tailscale";
+    if (hostname.endsWith(".internal") || TAILSCALE_IP_RE.test(hostname)) return "Tailscale";
     if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1") return "Loopback";
     return "Direct";
   }
@@ -148,7 +151,15 @@
       };
     }
     if (svc.url) {
-      return { href: svc.url, display: svc.url };
+      try {
+        const parsed = new URL(svc.url, window.location.origin);
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+          return { href: parsed.href, display: svc.url };
+        }
+      } catch {
+        return null;
+      }
+      return null;
     }
     return null;
   }
@@ -409,6 +420,8 @@
   }
 
   async function refreshStatus() {
+    if (state.inFlight) return;
+    state.inFlight = true;
     const statusIndicator = document.getElementById("refresh-state");
     try {
       if (!state.config) {
@@ -433,6 +446,8 @@
         statusIndicator.textContent = "Offline";
         statusIndicator.dataset.tone = "crit";
       }
+    } finally {
+      state.inFlight = false;
     }
   }
 
