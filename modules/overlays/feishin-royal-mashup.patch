@@ -20,7 +20,7 @@
 +                    const right = renderer?.audio?.timeByteArraySignedR;
 +                    let rms: number | undefined;
 +
-+                    if (left && right && left.length === right.length) {
++                    if (left && right && left.length > 0 && left.length === right.length) {
 +                        let power = 0;
 +                        for (let i = 0; i < left.length; i++) {
 +                            power += left[i] * left[i] + right[i] * right[i];
