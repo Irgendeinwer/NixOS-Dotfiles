@@ -5,74 +5,40 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
   build:
     name: Evaluate NixOS Configurations
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Configure private flake deploy keys
-        env:
-          WALLPAPER_DEPLOY_KEY: ${{ secrets.WALLPAPER_DEPLOY_KEY }}
-          NIX_PRIVATE_DEPLOY_KEY: ${{ secrets.NIX_PRIVATE_DEPLOY_KEY }}
-        run: |
-          install -d -m 0700 "$HOME/.ssh"
-          umask 077
-          add_deploy_key() {
-            local alias="$1" repo="$2" key_content="$3"
-            local key_file="$HOME/.ssh/id_${alias}"
-            [ -n "$key_content" ] || return 0
-            printf '%s\n' "$key_content" > "$key_file"
-            cat >> "$HOME/.ssh/config" <<EOF
-          Host ${alias}
-            HostName github.com
-            HostKeyAlias github.com
-            User git
-            IdentityFile ${key_file}
-            IdentitiesOnly yes
-            IdentityAgent none
-            BatchMode yes
-            UserKnownHostsFile ${GITHUB_WORKSPACE}/lib/github-known-hosts
-            StrictHostKeyChecking yes
-            UpdateHostKeys no
-          EOF
-            git config --global --replace-all "url.ssh://git@${alias}/${repo}.insteadOf" "ssh://git@github.com/${repo}"
-            git config --global --add "url.ssh://git@${alias}/${repo}.insteadOf" "git@github.com:${repo}"
-          }
-          add_deploy_key github-wallpaper Irgendeinwer/wallpaper "$WALLPAPER_DEPLOY_KEY"
-          add_deploy_key github-nix-private Irgendeinwer/nix-private "$NIX_PRIVATE_DEPLOY_KEY"
+        uses: ./.github/actions/setup-deploy-keys
+        with:
+          wallpaper_deploy_key: ${{ secrets.WALLPAPER_DEPLOY_KEY }}
+          nix_private_deploy_key: ${{ secrets.NIX_PRIVATE_DEPLOY_KEY }}
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@e50d5f73bfe71c2dd0aa4218de8f4afa59f8f81d # v16
 
-      - name: Check formatting
-        run: nix fmt -- --ci
+      - name: Verify flake
+        uses: ./.github/actions/verify-flake
 
-      - name: Test runtime helpers and module options
-        run: |
-          # Separate evaluations avoid retaining every host/module graph at once.
-          for check in custom-scripts nightly-runtime remote-builder-mdns portal-status \
-            plan-engine container-options remote-builder-options build-server-options \
-            auto-upgrade-options ssh-options hardening-options dns-options desktop-options plasma-options \
-            tailscale-options syncthing-options navidrome-options \
-            portal-options planner-options missnix-options hermes-options standalone-home theme-options \
-            zen-options without-userns-filter; do
-            nix build ".#checks.x86_64-linux.$check" --no-link
-          done
-
-      - name: Evaluate junixos
-        run: nix eval .#nixosConfigurations.junixos.config.system.build.toplevel.drvPath --show-trace
-
-      - name: Evaluate junixbook
-        run: nix eval .#nixosConfigurations.junixbook.config.system.build.toplevel.drvPath --show-trace
-
-      - name: Evaluate junixsrv
-        run: nix eval .#nixosConfigurations.junixsrv.config.system.build.toplevel.drvPath --show-trace
-
-      - name: Evaluate portals
-        run: nix eval .#nixosConfigurations.portals.config.system.build.toplevel.drvPath --show-trace
-
-      - name: Evaluate junixsrv container tarball
-        run: nix eval .#nixosConfigurations.junixsrv.config.system.build.tarball.drvPath --show-trace
+      - name: Remove temporary deploy keys
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/flake-deploy-keys"
