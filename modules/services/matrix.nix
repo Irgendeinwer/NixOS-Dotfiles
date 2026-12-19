@@ -332,8 +332,7 @@ in
             subPattern = lib.replaceStrings [ "." ] [ "[.]" ] matrixHost;
             localHostNames = lib.unique (
               lib.filter (h: h != portalDomainSuffix && h != matrixHost) (
-                [ (portalCfg.serverName or config.networking.hostName) ]
-                ++ (portalCfg.serverAliases or [ ])
+                [ (portalCfg.serverName or config.networking.hostName) ] ++ (portalCfg.serverAliases or [ ])
               )
             );
             localHostPattern = lib.concatMapStringsSep "|" (
@@ -342,7 +341,9 @@ in
             ipv4Octet = "(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])";
             ipv4Pattern = "(?:${ipv4Octet}[.]){3}${ipv4Octet}";
             ipv6Pattern = "\\[(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}\\]";
-            allowedReflectHost = "(?:${lib.optionalString (localHostPattern != "") "${localHostPattern}|"}${ipv4Pattern}|${ipv6Pattern})(?::[0-9]{1,5})?";
+            allowedReflectHost = "(?:${
+              lib.optionalString (localHostPattern != "") "${localHostPattern}|"
+            }${ipv4Pattern}|${ipv6Pattern})(?::[0-9]{1,5})?";
           in
           lib.mkIf cfg.mobileMatrixPath (
             ''

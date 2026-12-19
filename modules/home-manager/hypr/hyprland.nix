@@ -364,7 +364,11 @@ lib.mkIf hyprlandEnabled {
       ${monitorConfig.hdrToggle}
 
       -- Utilities
-      hl.bind("PRINT", hl.dsp.exec_cmd("${hyprshot} -m region --freeze -o ${builtins.replaceStrings [ "\\" "\"" ] [ "\\\\" "\\\"" ] (lib.escapeShellArg config.programs.hyprshot.saveLocation)}"))
+      hl.bind("PRINT", hl.dsp.exec_cmd("${hyprshot} -m region --freeze -o ${
+        builtins.replaceStrings [ "\\" "\"" ] [ "\\\\" "\\\"" ] (
+          lib.escapeShellArg config.programs.hyprshot.saveLocation
+        )
+      }"))
       hl.bind(mainMod .. " + V", hl.dsp.exec_cmd([[sel="$(${cliphist} list | ${rofi} -dmenu -theme-str 'window { width: 760px; height: 470px; } listview { columns: 1; lines: 10; fixed-height: false; } element { orientation: horizontal; children: [ element-text ]; padding: 10px 14px; } element-text { horizontal-align: 0.0; margin: 0px; }')" && [ -n "$sel" ] && printf '%s' "$sel" | ${cliphist} decode | ${wlCopy}]]))
       hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(${timePulseCmd}))
       hl.bind(mainMod .. " + N", toggle_dnd)
