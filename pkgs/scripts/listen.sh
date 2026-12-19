@@ -24,7 +24,7 @@ MUSIC_DIR="${LISTEN_MUSIC_DIR:-}"
 
 # 1. Try XDG user dir if not overridden
 if [ -z "$MUSIC_DIR" ] && command -v xdg-user-dir &>/dev/null; then
-  XDG_MUSIC_DIR=$(xdg-user-dir MUSIC)
+  XDG_MUSIC_DIR=$(xdg-user-dir MUSIC || true)
 
   # Reject $HOME as a valid music directory fallback (prevents searching entire home)
   if [ -n "$XDG_MUSIC_DIR" ] && [ "$XDG_MUSIC_DIR" != "$HOME" ] && [ -d "$XDG_MUSIC_DIR" ]; then
@@ -47,6 +47,10 @@ if [ -z "$MUSIC_DIR" ] || [ ! -d "$MUSIC_DIR" ]; then
   echo "Please create '$HOME/Music' or '$HOME/music', or set \$LISTEN_MUSIC_DIR." >&2
   exit 1
 fi
+# Strip trailing slashes so auto-queue deduplication matches fd output.
+while [ "${#MUSIC_DIR}" -gt 1 ] && [ "${MUSIC_DIR%/}" != "$MUSIC_DIR" ]; do
+  MUSIC_DIR="${MUSIC_DIR%/}"
+done
 
 playlist=()
 
@@ -81,14 +85,20 @@ show_help() {
   printf '  %s[q]%s                   Quit playback\n\n' "${C_CYAN}" "${C_RESET}"
 }
 
-# Normalize long option "--help" to "-h" prior to parsing
+# Normalize long option "--help" to "-h" prior to parsing, stopping at "--".
+normalized_args=()
+parsing_opts=true
 for arg in "$@"; do
-  shift
-  case "$arg" in
-    --help) set -- "$@" "-h" ;;
-    *)      set -- "$@" "$arg" ;;
-  esac
+  if [ "$parsing_opts" = "true" ] && [ "$arg" = "--" ]; then
+    parsing_opts=false
+    normalized_args+=("$arg")
+  elif [ "$parsing_opts" = "true" ] && [ "$arg" = "--help" ]; then
+    normalized_args+=("-h")
+  else
+    normalized_args+=("$arg")
+  fi
 done
+set -- "${normalized_args[@]}"
 
 shuffle=false
 dir_mode=false
@@ -159,7 +169,7 @@ if [ "$dir_mode" = "true" ]; then
   fi
 
   # Resolve absolute paths from target directory
-  selected_tracks=$(fd -L -e opus -e flac -e mp3 -e wav -e m4a -a . -- "$target_dir" || true)
+  selected_tracks=$(fd -L -e opus -e flac -e mp3 -e wav -e m4a -a . -- "$target_dir" | sort -V || true)
 
   if [ -z "$selected_tracks" ]; then
     echo "Error: No music files found in '$target_dir'." >&2
@@ -286,4 +296,4 @@ else
 fi
 
 # Execute
-mpv "${mpv_args[@]}" "${playlist[@]}"
+mpv "${mpv_args[@]}" -- "${playlist[@]}"
