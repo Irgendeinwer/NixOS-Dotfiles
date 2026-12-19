@@ -79,6 +79,7 @@ let
       pkgs.coreutils
       pkgs.curl
       pkgs.git
+      pkgs.gnugrep
       pkgs.jq
       pkgs.openssh
     ];
@@ -316,6 +317,10 @@ in
         assertion =
           !cfg.nightly.enable || lib.all validGithubRepo (builtins.attrNames cfg.nightly.extraDeployKeys);
         message = "custom.services.buildServer.nightly.extraDeployKeys: attribute names must be GitHub 'owner/repo' slugs without a '.git' suffix.";
+      }
+      {
+        assertion = !cfg.nightly.enable || !(cfg.nightly.extraDeployKeys ? "Irgendeinwer/wallpaper");
+        message = "custom.services.buildServer.nightly.extraDeployKeys: Irgendeinwer/wallpaper is already configured via wallpaper_deploy_key.";
       }
     ];
 
