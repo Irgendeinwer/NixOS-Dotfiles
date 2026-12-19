@@ -67,6 +67,11 @@ let
   hdrBitdepth =
     if hasHdr && (hdrMonitor.bitdepth or null) != null then toString hdrMonitor.bitdepth else "10";
   hdrBaseCm = if hasHdr && (hdrMonitor.cm or null) != null then hdrMonitor.cm else "srgb";
+  hdrBaseSdrBrightness =
+    if hasHdr && (hdrMonitor.sdrbrightness or null) != null then
+      toString hdrMonitor.sdrbrightness
+    else
+      "1.0";
 in
 {
   layout = lib.concatMapStringsSep "\n\n" formatMonitor (
@@ -86,7 +91,7 @@ in
         scale = ${hdrScale},
         bitdepth = ${hdrBitdepth},
         cm = hdr_on and "hdr" or ${luaString hdrBaseCm},
-        sdrbrightness = hdr_on and 1.2 or 1.0,
+        sdrbrightness = hdr_on and 1.2 or ${hdrBaseSdrBrightness},
       })
 
       local status = hdr_on and "HDR Enabled (${hdrBitdepth}-bit)" or "SDR Mode (${hdrBitdepth}-bit)"
