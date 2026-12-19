@@ -71,7 +71,6 @@ in
           settings = {
             splash = false;
             ipc = "on";
-            preload = [ "${cfg.path}" ];
             wallpaper = [
               {
                 monitor = "";
@@ -94,8 +93,10 @@ in
             ConditionPathExists = "${cfg.path}";
           };
           Service = {
-            # Added quotes around the path for shell safety
-            ExecStart = "${mpvpaper} -o '${concatStringsSep " " mpvFlags}' '*' '${cfg.path}'";
+            ExecStart = pkgs.writeShellScript "mpvpaper-start" ''
+              ${pkgs.coreutils}/bin/mkdir -p "$(${pkgs.coreutils}/bin/dirname ${escapeShellArg mpvSocket})"
+              exec ${mpvpaper} -o ${escapeShellArg (concatStringsSep " " mpvFlags)} '*' ${escapeShellArg cfg.path}
+            '';
             Restart = "on-failure";
           };
           Install.WantedBy = [ "graphical-session.target" ];
@@ -121,7 +122,10 @@ in
               update_state() {
                 if [ ! -S "$MPV_SOCK" ]; then return; fi
 
-                WINDOWS=$(${hyprctl} activeworkspace -j | ${jq} '.windows')
+                WINDOWS=$(${hyprctl} activeworkspace -j 2>/dev/null | ${jq} -r '.windows // empty' 2>/dev/null || true)
+                case "$WINDOWS" in
+                  ""|*[!0-9]*) return ;;
+                esac
 
                 if [ "$WINDOWS" -gt 0 ] && [ "$LAST_STATE" != "paused" ]; then
                   echo '{"command": ["set_property", "pause", true]}' | ${socat} - UNIX-CONNECT:"$MPV_SOCK" >/dev/null 2>&1 || true
@@ -133,8 +137,9 @@ in
               }
 
               while true; do
-                HYPR_SIG=$(ls -t "$XDG_RUNTIME_DIR/hypr/" 2>/dev/null | head -n 1)
-                HYPR_SOCKET="$XDG_RUNTIME_DIR/hypr/$HYPR_SIG/.socket2.sock"
+                RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(${pkgs.coreutils}/bin/id -u)}"
+                HYPR_SIG="''${HYPRLAND_INSTANCE_SIGNATURE:-$(ls -t "$RUNTIME_DIR/hypr/" 2>/dev/null | head -n 1)}"
+                HYPR_SOCKET="$RUNTIME_DIR/hypr/$HYPR_SIG/.socket2.sock"
 
                 if [ ! -S "$HYPR_SOCKET" ] || [ ! -S "$MPV_SOCK" ]; then
                   sleep 2
