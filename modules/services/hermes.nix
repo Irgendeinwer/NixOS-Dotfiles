@@ -130,16 +130,24 @@ let
     "Terminal commands run over SSH inside ${sshSandboxName} (Ubuntu 26.04.1 LTS resolute, "
     + "cwd ${cfg.ssh.remoteCwd}) with passwordless sudo apt, uv, pip, npm, and git.";
   sshKeygenPreStart = lib.mkBefore ''
-    install -d -m 0700 "${stateDir}/.ssh"
+    ${pkgs.coreutils}/bin/install -d -m 0700 "${stateDir}/.ssh"
     if [ ! -s "${defaultSshKeyPath}" ]; then
+      ${pkgs.coreutils}/bin/rm -f "${defaultSshKeyPath}" "${defaultSshKeyPath}.pub"
       ${pkgs.openssh}/bin/ssh-keygen -q -t ed25519 -N "" \
         -C "hermes@${config.networking.hostName}" \
         -f "${defaultSshKeyPath}"
     elif [ ! -s "${defaultSshKeyPath}.pub" ]; then
-      ${pkgs.openssh}/bin/ssh-keygen -y -f "${defaultSshKeyPath}" > "${defaultSshKeyPath}.pub"
+      pub_tmp="$(${pkgs.coreutils}/bin/mktemp "${stateDir}/.ssh/id_hermes_box.pub.XXXXXX")"
+      if ${pkgs.openssh}/bin/ssh-keygen -y -f "${defaultSshKeyPath}" > "$pub_tmp"; then
+        ${pkgs.coreutils}/bin/chmod 0644 "$pub_tmp"
+        ${pkgs.coreutils}/bin/mv -f "$pub_tmp" "${defaultSshKeyPath}.pub"
+      else
+        ${pkgs.coreutils}/bin/rm -f "$pub_tmp"
+        exit 1
+      fi
     fi
-    chmod 0600 "${defaultSshKeyPath}"
-    chmod 0644 "${defaultSshKeyPath}.pub"
+    ${pkgs.coreutils}/bin/chmod 0600 "${defaultSshKeyPath}"
+    ${pkgs.coreutils}/bin/chmod 0644 "${defaultSshKeyPath}.pub"
   '';
 in
 {
@@ -432,12 +440,19 @@ in
               StateDirectoryMode = "0700";
             };
             script = lib.mkBefore ''
-              secret_file=/var/lib/searx/secret_key
+              secret_dir="''${STATE_DIRECTORY:-/var/lib/searx}"
+              secret_file="$secret_dir/secret_key"
               if [ ! -s "$secret_file" ]; then
                 umask 077
-                ${pkgs.openssl}/bin/openssl rand -hex 32 > "$secret_file"
+                secret_tmp="$(${pkgs.coreutils}/bin/mktemp "$secret_dir/.secret_key.XXXXXX")"
+                if ${pkgs.openssl}/bin/openssl rand -hex 32 > "$secret_tmp"; then
+                  ${pkgs.coreutils}/bin/mv -f "$secret_tmp" "$secret_file"
+                else
+                  ${pkgs.coreutils}/bin/rm -f "$secret_tmp"
+                  exit 1
+                fi
               fi
-              export SEARX_SECRET_KEY="$(cat "$secret_file")"
+              export SEARX_SECRET_KEY="$(${pkgs.coreutils}/bin/cat "$secret_file")"
             '';
           })
           (lib.mkIf isContainer {
