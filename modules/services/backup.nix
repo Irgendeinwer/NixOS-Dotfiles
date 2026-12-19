@@ -165,10 +165,10 @@ in
     systemd.services.borgbackup-job-systemBackup = {
       # Ensure sops-nix and filesystem targets are ready before backup runs (prevents boot race conditions)
       after = [
-        "sops-nix.service"
+        "sops-install-secrets.service"
         "local-fs.target"
       ];
-      wants = [ "sops-nix.service" ];
+      wants = [ "sops-install-secrets.service" ];
 
       unitConfig = {
         # Prevent systemd from failing the unit before execution if the drive is disconnected
