@@ -330,6 +330,19 @@ in
           let
             domainPattern = lib.replaceStrings [ "." ] [ "[.]" ] portalDomainSuffix;
             subPattern = lib.replaceStrings [ "." ] [ "[.]" ] matrixHost;
+            localHostNames = lib.unique (
+              lib.filter (h: h != portalDomainSuffix && h != matrixHost) (
+                [ (portalCfg.serverName or config.networking.hostName) ]
+                ++ (portalCfg.serverAliases or [ ])
+              )
+            );
+            localHostPattern = lib.concatMapStringsSep "|" (
+              h: lib.replaceStrings [ "." ] [ "[.]" ] h
+            ) localHostNames;
+            ipv4Octet = "(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])";
+            ipv4Pattern = "(?:${ipv4Octet}[.]){3}${ipv4Octet}";
+            ipv6Pattern = "\\[(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}\\]";
+            allowedReflectHost = "(?:${lib.optionalString (localHostPattern != "") "${localHostPattern}|"}${ipv4Pattern}|${ipv6Pattern})(?::[0-9]{1,5})?";
           in
           lib.mkIf cfg.mobileMatrixPath (
             ''
@@ -337,7 +350,7 @@ in
                 default "${publicBaseUrl}";
                 "~*^${domainPattern}(?::[0-9]+)?$" "${publicBaseUrl}";
                 "~*^${subPattern}(?::[0-9]+)?$" "${publicBaseUrl}";
-                "~^(?<junix_matrix_req_host>[][A-Za-z0-9._:-]+)$" "${portalScheme}://$junix_matrix_req_host";
+                "~*^(?<junix_matrix_req_host>${allowedReflectHost})$" "${portalScheme}://$junix_matrix_req_host";
               }
             ''
             + lib.optionalString cfg.webClient.enable ''
@@ -345,7 +358,7 @@ in
                 default '["${matrixHost}"]';
                 "~*^${domainPattern}(?::[0-9]+)?$" '["${matrixHost}"]';
                 "~*^${subPattern}(?::[0-9]+)?$" '["${matrixHost}"]';
-                "~^(?<junix_cinny_req_host>[][A-Za-z0-9._:-]+)$" '["$junix_cinny_req_host","${matrixHost}"]';
+                "~*^(?<junix_cinny_req_host>${allowedReflectHost})$" '["$junix_cinny_req_host","${matrixHost}"]';
               }
             ''
           );
