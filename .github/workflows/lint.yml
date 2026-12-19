@@ -57,8 +57,9 @@ jobs:
           zizmor --offline .
           echo "::endgroup::"
 
-          # pkgs/scripts/*.sh are already checked with per-script exclusions in custom-scripts.
-          mapfile -d "" sh_files < <(git ls-files -z '*.sh' ':(exclude)pkgs/scripts/*.sh')
+          # These scripts are already ShellChecked via writeShellApplication in Nix builds.
+          mapfile -d "" sh_files < <(git ls-files -z '*.sh' \
+            ':(exclude)pkgs/scripts/*.sh' ':(exclude)modules/home-manager/hypr/scripts/*.sh' ':(exclude)modules/services/scripts/nightly-*.sh')
           if [ "${#sh_files[@]}" -gt 0 ]; then
             echo "::group::shellcheck"
             shellcheck "${sh_files[@]}"
