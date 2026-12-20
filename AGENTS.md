@@ -60,8 +60,7 @@ data unless a change is explicitly requested.
   Pin external assets to immutable revisions and hashes, and document any
   application-managed update path that can change them after activation.
 - Use sops for new secrets. Do not print, copy into the Nix store, or commit
-  private values. The existing opt-in ARK friend-server configuration is an
-  owner-approved legacy exception; leave it unchanged unless requested.
+  private values.
 
 ## Verification and Git
 

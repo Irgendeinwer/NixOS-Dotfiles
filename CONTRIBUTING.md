@@ -7,18 +7,14 @@ Keep changes small, consistent with the existing structure, and verified.
 
 - Flakes only see git-tracked files: `git add` new files before evaluating.
 - Format all Nix code with the repo formatter (`nix fmt`); CI rejects unformatted files.
-- Before committing, all hosts must evaluate:
-  - `nix build .#nixosConfigurations.junixos.config.system.build.toplevel --dry-run`
-  - `nix build .#nixosConfigurations.junixbook.config.system.build.toplevel --dry-run`
-  - `nix build .#nixosConfigurations.junixsrv.config.system.build.toplevel --dry-run`
-  - `nix build .#nixosConfigurations.portals.config.system.build.toplevel --dry-run`
+- Before committing, formatting/linting must pass and all hosts and checks must evaluate:
+  - `nix fmt -- --ci`
+  - `nix build .#nixosConfigurations.<host>.config.system.build.toplevel --dry-run` (for `junixos`, `junixbook`, `junixsrv`, `portals`), plus `.#nixosConfigurations.junixsrv.config.system.build.tarball --dry-run`
   - `nix flake check --no-build`
-  - `nix build .#checks.x86_64-linux.custom-scripts .#checks.x86_64-linux.nightly-runtime .#checks.x86_64-linux.remote-builder-mdns .#checks.x86_64-linux.portal-status`
-  - `nix build .#checks.x86_64-linux.container-options .#checks.x86_64-linux.remote-builder-options .#checks.x86_64-linux.build-server-options .#checks.x86_64-linux.auto-upgrade-options .#checks.x86_64-linux.ssh-options .#checks.x86_64-linux.without-userns-filter`
-  - `nix build .#checks.x86_64-linux.desktop-options .#checks.x86_64-linux.plasma-options .#checks.x86_64-linux.standalone-home .#checks.x86_64-linux.theme-options .#checks.x86_64-linux.zen-options .#checks.x86_64-linux.tailscale-options .#checks.x86_64-linux.syncthing-options .#checks.x86_64-linux.navidrome-options .#checks.x86_64-linux.portal-options`
-  - The individual check targets can be built separately to reduce evaluation memory, as CI does.
+  - All `.#checks.x86_64-linux.*` targets (built sequentially to bound memory, matching `.github/actions/verify-flake/action.yml`): `nix eval --raw .#checks.x86_64-linux --apply 'cs: builtins.concatStringsSep "\n" (builtins.attrNames cs)' | while IFS= read -r c; do nix build ".#checks.x86_64-linux.$c" --no-link; done`
+  - The static checks in `.github/workflows/lint.yml` (`statix`, `deadnix`, `actionlint`, `zizmor`, `shellcheck`, `ruff`)
 - Prefer packages from nixpkgs; do not vendor, download or version-pin upstream tools without a concrete reason.
-- Use sops-encrypted files under `secrets/` for new secrets. The existing opt-in ARK friend-server configuration is a deliberate legacy exception; leave it unchanged unless its owner requests otherwise.
+- Use sops-encrypted files under `secrets/` for new secrets.
 
 ## Modules
 

@@ -160,7 +160,7 @@ ssh root@junixsrv.local \
   and start a direct chat with `@hermes:junixsrv.internal`.
 - **Desktop native clients (`Element Desktop` / `FluffyChat`):**
   `element-desktop` is installed via `custom.desktop.messaging.enable = true` and
-  automatically trusts `junix-local-root-ca.pem`. Choose **Sign in → Edit
+  automatically trusts `assets/junix-ca.pem`. Choose **Sign in → Edit
   homeserver** and enter `https://matrix.junixsrv.internal`. External web clients
   are also supported via CORS + `Access-Control-Allow-Private-Network: true`
   headers on `/.well-known/matrix/client` and `/_matrix/`.

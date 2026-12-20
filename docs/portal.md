@@ -73,7 +73,7 @@ custom.services.portal.projects.study-tracker = {
 ```
 
 When `execStart` is set, `portal.nix` creates `portal-project-<name>.service`
-with `HOST=127.0.0.1`, `PORT=<port>`, and `/var/lib/portal-projects/<name>`,
+with `HOST=127.0.0.1`, `PORT=<port>`, and `/var/lib/portal-project-<name>`,
 proxies `https://junixsrv.<local|internal>/study-tracker/` to
 `127.0.0.1:18090`, and adds a live-monitored card under **Projects**.
 

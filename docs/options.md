@@ -7,9 +7,9 @@ NixOS module collection: the shared baseline also applies to every host.
 
 Most `enable` options default to `false`. Exceptions are explicitly noted below.
 A dotted name is a namespace, **not** an implicit dependency: for example,
-`gaming.isolated.enable`, `gaming.arkServer.enable`,
-`gaming.factorioServer.enable`, and `hardware.amdgpu.lact.enable` work without
-their similarly named parent features. Where one flag actually gates another,
+`gaming.isolated.enable`, `gaming.factorioServer.enable`, and
+`hardware.amdgpu.lact.enable` work without their similarly named parent
+features. Where one flag actually gates another,
 the table says so.
 
 ## NixOS scope
@@ -36,7 +36,7 @@ to that value.
 | `custom.desktop.plasma` | `enable`, `xkbLayout` (default `"de"`), `excludePackages` (default `[ ]`), `autoLogin.{enable,user}` (off by default). Enables KDE Plasma 6 on Wayland with SDDM's KWin Wayland greeter, `NIXOS_OZONE_WL=1` and `xdgOpenUsePortal`. Asserts `greetd.enable` is off. Installing Hyprland alongside it puts both sessions in SDDM's picker, but `plasma.enable` selects Plasma's Home Manager profile host-wide (mako, qtct and `custom.theme.wallpaper` stay off in both sessions). |
 | `custom.desktop.greetd` | `enable`, `command`, `initialSessionCommand`, `user`. `command` defaults to `start-hyprland`; choose a different command explicitly for another session. With Hyprland and that default command, the boot auto-login defaults to starting locked. |
 | `custom.desktop.getty` | `enable`, `user`. `getty.enable` and `greetd.enable` cannot both be true. |
-| `custom.desktop.gaming` | `enable`, `user` install native gaming tools; `isolated.enable` independently enables Flatpak gaming; `arkServer.enable`/`user` and `factorioServer.enable`/`user` independently enable their on-demand servers. The existing ARK configuration is intentionally unchanged. |
+| `custom.desktop.gaming` | `enable`, `user` install native gaming tools; `isolated.enable` independently enables Flatpak gaming; `factorioServer.enable`/`user` independently enables its on-demand server. |
 | `custom.desktop.media` | `enable`, `royalPresetProfile` (`calm`, `balanced`, `intense`; default `balanced`). The system value also selects the Home Manager visualizer preset. |
 | `custom.desktop.missnix` | `enable`, `musicDirs` (defaults to `[ "/home/<user>/music" ]`), `seedPaletteAccent` (default true), `timer.{enable,onCalendar,randomizedDelaySec,notifyNewReleases}` (defaults to daily `Persistent = true` user timer with Mako notifications on new drops). Installs the MissNix desktop GUI and runs its daily headless library scan + release check. |
 | `custom.desktop.planner` | `enable`, `serverDomain` (default `junixsrv.internal`), `vikunjaUrl`, `radicaleUrl`, `radicaleUser`, `radicaleCalendar`, `defaultProject`, `timezone`, `syncIntervalSec`, `autoDnd`, `credentialsFile`, `duxCalendar.enable` (default true). Enables the offline-first `plan` CLI/daemon, Gruvbox-themed Dux Calendar (`SUPER+C`, reminders delegated to `junix-plan-daemon`), Rofi Day Hub (`SUPER+A`), quick-capture (`SUPER+SHIFT+A`), upgraded `SUPER+T` HUD, and `hyprlock` Agenda Pill; see [Planner](planner.md). |
@@ -100,8 +100,9 @@ matches any output). `mode`, `position` and positive `scale` default to
 `"preferred"`, `"auto"` and `1`. Optional `bitdepth` is a positive integer;
 `cm` is a string and `sdrbrightness` is a nonnegative number. Mark one entry
 with `hdr = true` to target it with the HDR keybind. The toggle defaults to
-10-bit and `srgb` when those values are omitted, and uses brightness 1.2/1.0
-for HDR/SDR as before. Extra fields are allowed as metadata, but are not
+10-bit and `srgb` when those values are omitted, and uses brightness 1.2 for
+HDR while restoring the configured `sdrbrightness` (default 1.0) on SDR.
+Extra fields are allowed as metadata, but are not
 rendered and produce a warning. Multiple HDR entries also warn; the first is
 used. With no monitors, the renderer emits a preferred-mode fallback.
 
