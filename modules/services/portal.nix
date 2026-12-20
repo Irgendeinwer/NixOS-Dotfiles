@@ -197,110 +197,63 @@ let
   bgVisualBlue = optColor (p.bg_visual_blue or null) (rgba p.aqua "0.18");
   bgVisualPurple = optColor (p.bg_visual_purple or null) (rgba p.purple "0.18");
 
-  nixSnowflakePaths = ''
-    <path d="M7.352 1.592l-1.364.002L5.32 2.75l1.557 2.713-3.137-.008-1.32 2.34H14.11l-1.353-2.332-3.192-.006-2.214-3.865z" fill="${p.blue}" />
-    <path d="M13.527 1.592l-2.687.025 5.846 10.127 1.341-2.34-1.59-2.765 2.24-3.85-.683-1.182h-1.336l-1.57 2.705-1.56-2.72z" fill="${p.green}" />
-    <path d="M20.414 5.787l-5.846 10.125 2.696-.008 1.601-2.76 4.453.016.682-1.183-.666-1.157-3.13-.008L21.778 8.1l-1.365-2.313z" fill="${p.yellow}" />
-    <path d="M9.432 8.086l-2.696.008-1.601 2.76-4.453-.016L0 12.02l.666 1.157 3.13.008-1.575 2.71 1.365 2.315L9.432 8.086z" fill="${p.orange}" />
-    <path d="M7.33 12.25l-.006.01-.002-.004-1.342 2.34 1.59 2.765-2.24 3.85.684 1.182H7.35l.004-.006h.001l1.567-2.698 1.558 2.72 2.688-.026-.004-.006h.01L7.33 12.25z" fill="${p.red}" />
-    <path d="M9.882 16.18l1.354 2.332 3.192.006 2.215 3.865 1.363-.002.668-1.156-1.557-2.713 3.137.008 1.32-2.34H9.881Z" fill="${p.purple}" />
-  '';
+  svgColorTokens = [
+    "@bg0@"
+    "@bg1@"
+    "@bg5@"
+    "@fg0@"
+    "@grey0@"
+    "@grey1@"
+    "@yellow@"
+    "@orange@"
+    "@red@"
+    "@purple@"
+    "@blue@"
+    "@aqua@"
+    "@green@"
+  ];
+  svgColorValues = [
+    p.bg0
+    p.bg1
+    p.bg5
+    p.fg0
+    p.grey0
+    p.grey1
+    p.yellow
+    p.orange
+    p.red
+    p.purple
+    p.blue
+    p.aqua
+    p.green
+  ];
+  renderSvgTemplate =
+    name: path:
+    let
+      raw = builtins.readFile path;
+      withSnowflake = builtins.replaceStrings [ "@nix_snowflake_paths@" ] [ nixSnowflakePaths ] raw;
+    in
+    pkgs.writeText name (builtins.replaceStrings svgColorTokens svgColorValues withSnowflake);
 
-  faviconSvg = pkgs.writeText "portal-favicon.svg" ''
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-      <rect width="32" height="32" rx="7" fill="${p.bg1}" stroke="${p.bg5}" stroke-width="1.5"/>
-      <g transform="translate(4 4)">
-        ${nixSnowflakePaths}
-      </g>
-    </svg>
-  '';
+  nixSnowflakePaths = builtins.replaceStrings svgColorTokens svgColorValues (
+    builtins.readFile ./portal/icons/nix-snowflake.paths.svg
+  );
 
-  iconSvgs = {
-    music = pkgs.writeText "portal-icon-music.svg" ''
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-        <circle cx="12" cy="12" r="9.5" fill="${p.bg0}" stroke="${p.orange}" stroke-width="1.6"/>
-        <path d="M6.8 8.5A6.3 6.3 0 0 1 15.5 6.8" stroke="${p.grey0}" stroke-width="1.2" stroke-linecap="round"/>
-        <path d="M8.5 17.2A6.3 6.3 0 0 0 17.2 15.5" stroke="${p.grey0}" stroke-width="1.2" stroke-linecap="round"/>
-        <circle cx="12" cy="12" r="3.6" fill="${p.orange}"/>
-        <circle cx="12" cy="12" r="1.3" fill="${p.bg0}"/>
-        <circle cx="18.5" cy="5.5" r="2" fill="${p.yellow}"/>
-        <path d="M18.5 7.5 L15.6 11.2" stroke="${p.fg0}" stroke-width="1.5" stroke-linecap="round"/>
-      </svg>
-    '';
-    sync = pkgs.writeText "portal-icon-sync.svg" ''
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-        <circle cx="12" cy="12" r="8.6" stroke="${p.blue}" stroke-width="1.6"/>
-        <line x1="13.6" y1="12.8" x2="18.6" y2="7.2" stroke="${p.aqua}" stroke-width="1.6" stroke-linecap="round"/>
-        <line x1="13.6" y1="12.8" x2="18.2" y2="17.8" stroke="${p.aqua}" stroke-width="1.6" stroke-linecap="round"/>
-        <line x1="13.6" y1="12.8" x2="4.2" y2="13.6" stroke="${p.aqua}" stroke-width="1.6" stroke-linecap="round"/>
-        <circle cx="13.6" cy="12.8" r="2.2" fill="${p.fg0}"/>
-        <circle cx="18.6" cy="7.2" r="2.1" fill="${p.aqua}" stroke="${p.bg0}" stroke-width="0.9"/>
-        <circle cx="18.2" cy="17.8" r="2.1" fill="${p.blue}" stroke="${p.bg0}" stroke-width="0.9"/>
-        <circle cx="4.2" cy="13.6" r="2.1" fill="${p.aqua}" stroke="${p.bg0}" stroke-width="0.9"/>
-      </svg>
-    '';
-    package = pkgs.writeText "portal-icon-package.svg" ''
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-        ${nixSnowflakePaths}
-      </svg>
-    '';
-    code = pkgs.writeText "portal-icon-code.svg" ''
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <polyline points="8 7 3 12 8 17" stroke="${p.yellow}" stroke-width="1.9"/>
-        <polyline points="16 7 21 12 16 17" stroke="${p.yellow}" stroke-width="1.9"/>
-        <line x1="13.8" y1="5.5" x2="10.2" y2="18.5" stroke="${p.orange}" stroke-width="1.8"/>
-      </svg>
-    '';
-    globe = pkgs.writeText "portal-icon-globe.svg" ''
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="9" stroke="${p.purple}" stroke-width="1.7"/>
-        <line x1="3.4" y1="12" x2="20.6" y2="12" stroke="${p.purple}" stroke-width="1.5"/>
-        <path d="M12 3a13.8 13.8 0 0 1 3.6 9 13.8 13.8 0 0 1-3.6 9 13.8 13.8 0 0 1-3.6-9A13.8 13.8 0 0 1 12 3z" stroke="${p.fg0}" stroke-width="1.5"/>
-      </svg>
-    '';
-    tasks = pkgs.writeText "portal-icon-tasks.svg" ''
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="${p.bg0}" stroke="${p.green}" stroke-width="1.6"/>
-        <polyline points="7.5 10.2 9.4 12.1 12.8 8.4" stroke="${p.green}" stroke-width="1.8"/>
-        <line x1="14.8" y1="10.3" x2="17.2" y2="10.3" stroke="${p.fg0}" stroke-width="1.6"/>
-        <circle cx="9.2" cy="15.5" r="1.2" fill="${p.yellow}"/>
-        <line x1="12.6" y1="15.5" x2="17.2" y2="15.5" stroke="${p.grey1}" stroke-width="1.6"/>
-      </svg>
-    '';
-    calendar = pkgs.writeText "portal-icon-calendar.svg" ''
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3.5" y="5" width="17" height="15.5" rx="3.5" fill="${p.bg0}" stroke="${p.orange}" stroke-width="1.6"/>
-        <line x1="8" y1="3.2" x2="8" y2="6.6" stroke="${p.fg0}" stroke-width="1.7"/>
-        <line x1="16" y1="3.2" x2="16" y2="6.6" stroke="${p.fg0}" stroke-width="1.7"/>
-        <line x1="3.8" y1="9.6" x2="20.2" y2="9.6" stroke="${p.orange}" stroke-width="1.5"/>
-        <circle cx="8.6" cy="13.6" r="1.3" fill="${p.yellow}"/>
-        <circle cx="12" cy="13.6" r="1.3" fill="${p.aqua}"/>
-        <circle cx="15.4" cy="13.6" r="1.3" fill="${p.grey1}"/>
-        <circle cx="8.6" cy="17" r="1.3" fill="${p.grey1}"/>
-        <circle cx="12" cy="17" r="1.3" fill="${p.green}"/>
-      </svg>
-    '';
-    chat = pkgs.writeText "portal-icon-chat.svg" ''
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8A2.5 2.5 0 0 1 17.5 16H9.8L5.2 19.8A.7.7 0 0 1 4 19.3V5.5z" fill="${p.bg0}" stroke="${p.aqua}" stroke-width="1.6"/>
-        <circle cx="8.6" cy="9.6" r="1.2" fill="${p.aqua}"/>
-        <circle cx="12" cy="9.6" r="1.2" fill="${p.fg0}"/>
-        <circle cx="15.4" cy="9.6" r="1.2" fill="${p.green}"/>
-      </svg>
-    '';
-    bot = pkgs.writeText "portal-icon-bot.svg" ''
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="12" y1="3.2" x2="12" y2="6.2" stroke="${p.yellow}" stroke-width="1.7"/>
-        <circle cx="12" cy="2.7" r="1.2" fill="${p.yellow}"/>
-        <rect x="4.5" y="6.2" width="15" height="13.3" rx="3.5" fill="${p.bg0}" stroke="${p.purple}" stroke-width="1.6"/>
-        <circle cx="9.3" cy="11.8" r="1.4" fill="${p.aqua}"/>
-        <circle cx="14.7" cy="11.8" r="1.4" fill="${p.aqua}"/>
-        <line x1="9" y1="15.8" x2="15" y2="15.8" stroke="${p.fg0}" stroke-width="1.6"/>
-      </svg>
-    '';
-  };
+  faviconSvg = renderSvgTemplate "portal-favicon.svg" ./portal/favicon.svg;
 
-  styleCss = pkgs.writeText "portal-style.css" ''
+  iconSvgs = lib.genAttrs [
+      "music"
+      "sync"
+      "package"
+      "code"
+      "globe"
+      "tasks"
+      "calendar"
+      "chat"
+      "bot"
+  ] (name: renderSvgTemplate "portal-icon-${name}.svg" (./portal/icons + "/${name}.svg"));
+
+  styleTokens = ''
     :root {
       color-scheme: dark;
       --bg-dim: ${p.bg_dim};
@@ -329,632 +282,27 @@ let
       --card-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
       --font-sans: "Inter", "Noto Sans", "Noto Sans CJK JP", system-ui, -apple-system, sans-serif;
       --font-mono: "Fira Code Nerd Font Mono", "Fira Code", ui-monospace, monospace;
+      --bg-visual-green: ${bgVisualGreen};
+      --bg-visual-blue: ${bgVisualBlue};
+      --bg-visual-purple: ${bgVisualPurple};
+      --bg-visual-yellow: ${p.bg_visual_yellow};
+      --bg-visual-red: ${p.bg_visual_red};
+      --aqua-45: ${rgba p.aqua "0.45"};
+      --green-45: ${rgba p.green "0.45"};
+      --blue-45: ${rgba p.blue "0.45"};
+      --purple-45: ${rgba p.purple "0.45"};
+      --yellow-45: ${rgba p.yellow "0.45"};
+      --red-50: ${rgba p.red "0.50"};
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      min-height: 100vh;
-      background-color: var(--bg0);
-      color: var(--fg0);
-      font-family: var(--font-sans);
-      line-height: 1.5;
-      padding: 2rem 1.25rem 3rem;
-    }
-
-    .shell {
-      max-width: 1120px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 1.65rem;
-    }
-
-    .topbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: 1.15rem 1.45rem;
-      background: var(--bg1);
-      border: 1px solid var(--border);
-      border-top: 2px solid var(--accent);
-      border-radius: 13px;
-      box-shadow: var(--card-shadow);
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-    }
-
-    .brand-logo {
-      width: 48px;
-      height: 48px;
-      display: block;
-      flex-shrink: 0;
-    }
-
-    .brand-title {
-      font-size: 1.38rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      color: var(--fg0);
-    }
-
-    .brand-subtitle {
-      font-size: 0.82rem;
-      color: var(--grey2);
-      font-family: var(--font-mono);
-    }
-
-    .topbar-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.55rem;
-    }
-
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.42rem;
-      font-size: 0.75rem;
-      font-weight: 600;
-      font-family: var(--font-mono);
-      padding: 0.28rem 0.65rem;
-      border-radius: 999px;
-      background: var(--bg0);
-      color: var(--grey2);
-      border: 1px solid var(--border);
-      white-space: nowrap;
-    }
-
-    .pill[data-secure="true"] {
-      color: var(--aqua);
-      background: ${bgVisualBlue};
-      border-color: ${rgba p.aqua "0.45"};
-    }
-
-    .pill[data-tone="ok"] {
-      color: var(--green);
-      background: ${bgVisualGreen};
-      border-color: ${rgba p.green "0.45"};
-    }
-
-    .pill[data-tone="info"] {
-      color: var(--blue);
-      background: ${bgVisualBlue};
-      border-color: ${rgba p.blue "0.45"};
-    }
-
-    .pill[data-tone="active"] {
-      color: var(--purple);
-      background: ${bgVisualPurple};
-      border-color: ${rgba p.purple "0.45"};
-    }
-
-    .pill[data-tone="scheduled"],
-    .pill[data-tone="warn"] {
-      color: var(--yellow);
-      background: ${p.bg_visual_yellow};
-      border-color: ${rgba p.yellow "0.45"};
-    }
-
-    .pill[data-tone="crit"] {
-      color: var(--red);
-      background: ${p.bg_visual_red};
-      border-color: ${rgba p.red "0.50"};
-    }
-
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: currentColor;
-      flex-shrink: 0;
-    }
-
-    .btn {
-      background: var(--bg0);
-      color: var(--fg0);
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      padding: 0.34rem 0.8rem;
-      font-size: 0.78rem;
-      font-weight: 600;
-      font-family: var(--font-sans);
-      cursor: pointer;
-      transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
-    }
-
-    .btn:hover {
-      background: var(--bg-hover);
-      border-color: var(--border-hover);
-      color: var(--accent);
-    }
-
-    .vitals-grid {
-      position: relative;
-      z-index: 20;
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 1rem;
-    }
-
-    @media (max-width: 980px) {
-      .vitals-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
-
-    @media (max-width: 560px) {
-      .vitals-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .vital-card {
-      position: relative;
-      background: var(--bg1);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 1.05rem 1.2rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.45rem;
-      box-shadow: var(--card-shadow);
-      transition: border-color 140ms ease;
-    }
-
-    .vital-card:has(.nightly-details[open]) {
-      z-index: 30;
-      border-color: var(--border-strong);
-    }
-
-    .vital-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      min-height: 1.85rem;
-    }
-
-    .vital-label {
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 0.07em;
-      color: var(--grey2);
-      font-weight: 700;
-    }
-
-    .vital-primary {
-      font-size: 1.28rem;
-      font-weight: 700;
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      color: var(--fg0);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .vital-denom {
-      font-size: 0.84rem;
-      font-weight: 500;
-      color: var(--grey1);
-    }
-
-    .vital-secondary {
-      font-size: 0.77rem;
-      color: var(--grey2);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .bar-track {
-      height: 7px;
-      width: 100%;
-      background: var(--bg-dim);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      overflow: hidden;
-      margin-top: auto;
-      margin-bottom: 0.2rem;
-    }
-
-    .bar-fill {
-      height: 100%;
-      width: 0%;
-      border-radius: 999px;
-      background: var(--green);
-      transition: width 260ms ease;
-    }
-
-    #cpu-bar {
-      background: var(--green);
-    }
-
-    #mem-bar {
-      background: var(--blue);
-    }
-
-    #disk-bar {
-      background: var(--yellow);
-    }
-
-    .bar-fill[data-tone="warn"] {
-      background: var(--orange) !important;
-    }
-
-    .bar-fill[data-tone="crit"] {
-      background: var(--red) !important;
-    }
-
-    .nightly-details {
-      margin-top: auto;
-      padding-top: 0.15rem;
-      font-size: 0.76rem;
-      color: var(--grey2);
-    }
-
-    .nightly-details summary {
-      cursor: pointer;
-      color: var(--accent);
-      font-weight: 600;
-      user-select: none;
-    }
-
-    .nightly-summary-list {
-      display: none;
-    }
-
-    .nightly-details[open] .nightly-summary-list {
-      position: absolute;
-      top: calc(100% + 0.45rem);
-      left: -1px;
-      right: -1px;
-      z-index: 30;
-      margin: 0;
-      padding: 0.75rem 1rem 0.75rem 1.85rem;
-      background: var(--bg2);
-      border: 1px solid var(--border-strong);
-      border-radius: 12px;
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.52);
-      color: var(--fg1);
-      font-family: var(--font-mono);
-      font-size: 0.73rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.24rem;
-    }
-
-    @media (max-width: 560px) {
-      .nightly-details[open] .nightly-summary-list {
-        position: static;
-        margin-top: 0.55rem;
-      }
-    }
-
-    .services-root {
-      display: flex;
-      flex-direction: column;
-      gap: 1.5rem;
-    }
-
-    .category-section {
-      display: flex;
-      flex-direction: column;
-      gap: 0.8rem;
-    }
-
-    .category-title {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      font-size: 0.8rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.09em;
-      color: var(--yellow);
-    }
-
-    .category-title::after {
-      content: "";
-      flex: 1;
-      height: 1px;
-      background: var(--border);
-    }
-
-    .cards-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 1rem;
-    }
-
-    @media (max-width: 760px) {
-      .cards-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .service-card {
-      display: flex;
-      flex-direction: column;
-      gap: 0.65rem;
-      padding: 1.2rem 1.35rem;
-      background: var(--bg1);
-      border: 1px solid var(--border);
-      border-radius: 13px;
-      box-shadow: var(--card-shadow);
-      text-decoration: none;
-      color: inherit;
-      transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
-    }
-
-    a.service-card:hover {
-      transform: translateY(-2px);
-      background: var(--bg-hover);
-      border-color: var(--border-hover);
-    }
-
-    .service-card--internal {
-      border-style: dashed;
-      border-color: var(--border-strong);
-    }
-
-    .card-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.6rem;
-    }
-
-    .card-icon {
-      width: 42px;
-      height: 42px;
-      border-radius: 10px;
-      background: var(--bg0);
-      border: 1px solid var(--border);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-
-    .card-icon-img {
-      width: 24px;
-      height: 24px;
-      display: block;
-    }
-
-    .card-badges {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.4rem;
-      justify-content: flex-end;
-    }
-
-    .card-title {
-      font-size: 1.08rem;
-      font-weight: 700;
-      color: var(--fg0);
-    }
-
-    .card-desc {
-      font-size: 0.85rem;
-      color: var(--grey2);
-      flex: 1;
-    }
-
-    .card-target {
-      margin-top: 0.25rem;
-      padding-top: 0.65rem;
-      border-top: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-family: var(--font-mono);
-      font-size: 0.77rem;
-      color: var(--aqua);
-    }
-
-    a.service-card:hover .card-target {
-      color: var(--yellow);
-    }
-
-    .card-arrow {
-      font-size: 0.95rem;
-      color: var(--orange);
-    }
-
-    .card-hint {
-      margin-top: 0.25rem;
-      padding: 0.45rem 0.65rem;
-      background: var(--bg-dim);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.6rem;
-    }
-
-    .card-hint-code {
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      color: var(--fg0);
-      overflow-x: auto;
-      white-space: nowrap;
-    }
-
-    .copy-btn {
-      background: var(--bg1);
-      color: var(--fg0);
-      border: 1px solid var(--border-strong);
-      border-radius: 6px;
-      padding: 0.22rem 0.55rem;
-      font-size: 0.72rem;
-      font-weight: 600;
-      font-family: var(--font-sans);
-      cursor: pointer;
-      flex-shrink: 0;
-      transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
-    }
-
-    .copy-btn:hover {
-      background: var(--bg-hover);
-      border-color: var(--border-hover);
-      color: var(--accent);
-    }
-
-    .footer-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.8rem;
-      padding: 0.95rem 1.35rem;
-      background: var(--bg1);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      box-shadow: var(--card-shadow);
-    }
-
-    .footer-label {
-      font-size: 0.76rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--grey2);
-      font-weight: 700;
-    }
-
-    .infra-units {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
-
-    .infra-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      padding: 0.25rem 0.65rem;
-      border-radius: 999px;
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      background: var(--bg0);
-      border: 1px solid var(--border);
-      color: var(--grey2);
-    }
-
-    .infra-chip[data-tone="ok"] .dot {
-      color: var(--green);
-    }
-
-    .infra-chip[data-tone="warn"] .dot {
-      color: var(--yellow);
-    }
-
-    .infra-chip[data-tone="crit"] {
-      background: ${p.bg_visual_red};
-      border-color: ${rgba p.red "0.50"};
-      color: var(--red);
-    }
-
-    .infra-name {
-      color: var(--fg0);
-      font-weight: 600;
-    }
   '';
+  styleCss = pkgs.writeText "portal-style.css" (styleTokens + builtins.readFile ./portal/style.css);
 
-  indexHtml = pkgs.writeText "portal-index.html" ''
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1">
-      <meta name="color-scheme" content="dark">
-      <meta name="darkreader-lock">
-      <title>${config.networking.hostName} · Overview</title>
-      <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-      <link rel="stylesheet" href="/style.css">
-    </head>
-    <body>
-      <main class="shell">
-        <header class="topbar">
-          <div class="brand">
-            <img class="brand-logo" src="/icon.svg" alt="">
-            <div>
-              <h1 id="host-title" class="brand-title">${config.networking.hostName}</h1>
-              <p id="host-subtitle" class="brand-subtitle">NixOS · loading telemetry…</p>
-            </div>
-          </div>
-          <div class="topbar-actions">
-            <span id="connection-pill" class="pill">Connecting…</span>
-            <span id="refresh-state" class="pill" data-tone="muted">Syncing</span>
-            <button id="refresh-btn" class="btn" type="button">Refresh</button>
-          </div>
-        </header>
-
-        <section class="vitals-grid" aria-label="System vitals">
-          <div class="vital-card">
-            <div class="vital-head">
-              <span class="vital-label">CPU Load</span>
-            </div>
-            <div id="cpu-primary" class="vital-primary">—</div>
-            <div id="cpu-secondary" class="vital-secondary">—</div>
-            <div class="bar-track"><div id="cpu-bar" class="bar-fill"></div></div>
-          </div>
-
-          <div class="vital-card">
-            <div class="vital-head">
-              <span class="vital-label">Memory</span>
-            </div>
-            <div id="mem-primary" class="vital-primary">—</div>
-            <div id="mem-secondary" class="vital-secondary">—</div>
-            <div class="bar-track"><div id="mem-bar" class="bar-fill"></div></div>
-          </div>
-
-          <div class="vital-card">
-            <div class="vital-head">
-              <span class="vital-label">Nix Store &amp; Disk</span>
-            </div>
-            <div id="disk-primary" class="vital-primary">—</div>
-            <div id="disk-secondary" class="vital-secondary">—</div>
-            <div class="bar-track"><div id="disk-bar" class="bar-fill"></div></div>
-          </div>
-
-          <div class="vital-card">
-            <div class="vital-head">
-              <span class="vital-label">Nightly Updates</span>
-              <span id="nightly-badge" class="pill">…</span>
-            </div>
-            <div id="nightly-primary" class="vital-primary">—</div>
-            <div id="nightly-secondary" class="vital-secondary">—</div>
-            <details id="nightly-details" class="nightly-details" hidden>
-              <summary>Run summary</summary>
-              <ul id="nightly-summary-list" class="nightly-summary-list"></ul>
-            </details>
-          </div>
-        </section>
-
-        <div id="services-root" class="services-root"></div>
-
-        <footer class="footer-bar">
-          <span class="footer-label">Core Daemons</span>
-          <div id="infra-units" class="infra-units"></div>
-        </footer>
-      </main>
-      <script src="/app.js"></script>
-    </body>
-    </html>
-  '';
+  indexHtml = pkgs.writeText "portal-index.html" (
+    builtins.replaceStrings [ "@hostname@" ] [ config.networking.hostName ] (
+      builtins.readFile ./portal/index.html
+    )
+  );
 
   iconNames = builtins.attrNames iconSvgs;
   iconType = lib.types.enum iconNames;

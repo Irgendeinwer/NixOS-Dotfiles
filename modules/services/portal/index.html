@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="darkreader-lock">
+  <title>@hostname@ · Overview</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-logo" src="/icon.svg" alt="">
+        <div>
+          <h1 id="host-title" class="brand-title">@hostname@</h1>
+          <p id="host-subtitle" class="brand-subtitle">NixOS · loading telemetry…</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="connection-pill" class="pill">Connecting…</span>
+        <span id="refresh-state" class="pill" data-tone="muted">Syncing</span>
+        <button id="refresh-btn" class="btn" type="button">Refresh</button>
+      </div>
+    </header>
+
+    <section class="vitals-grid" aria-label="System vitals">
+      <div class="vital-card">
+        <div class="vital-head">
+          <span class="vital-label">CPU Load</span>
+        </div>
+        <div id="cpu-primary" class="vital-primary">—</div>
+        <div id="cpu-secondary" class="vital-secondary">—</div>
+        <div class="bar-track"><div id="cpu-bar" class="bar-fill"></div></div>
+      </div>
+
+      <div class="vital-card">
+        <div class="vital-head">
+          <span class="vital-label">Memory</span>
+        </div>
+        <div id="mem-primary" class="vital-primary">—</div>
+        <div id="mem-secondary" class="vital-secondary">—</div>
+        <div class="bar-track"><div id="mem-bar" class="bar-fill"></div></div>
+      </div>
+
+      <div class="vital-card">
+        <div class="vital-head">
+          <span class="vital-label">Nix Store &amp; Disk</span>
+        </div>
+        <div id="disk-primary" class="vital-primary">—</div>
+        <div id="disk-secondary" class="vital-secondary">—</div>
+        <div class="bar-track"><div id="disk-bar" class="bar-fill"></div></div>
+      </div>
+
+      <div class="vital-card">
+        <div class="vital-head">
+          <span class="vital-label">Nightly Updates</span>
+          <span id="nightly-badge" class="pill">…</span>
+        </div>
+        <div id="nightly-primary" class="vital-primary">—</div>
+        <div id="nightly-secondary" class="vital-secondary">—</div>
+        <details id="nightly-details" class="nightly-details" hidden>
+          <summary>Run summary</summary>
+          <ul id="nightly-summary-list" class="nightly-summary-list"></ul>
+        </details>
+      </div>
+    </section>
+
+    <div id="services-root" class="services-root"></div>
+
+    <footer class="footer-bar">
+      <span class="footer-label">Core Daemons</span>
+      <div id="infra-units" class="infra-units"></div>
+    </footer>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
