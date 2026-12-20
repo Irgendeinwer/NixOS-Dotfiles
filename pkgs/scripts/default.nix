@@ -66,7 +66,8 @@ in
 
   plan = mkPythonScript {
     name = "plan";
-    src = ./plan.py;
+    src = ./plan;
+    isPackage = true;
     runtimeInputs = with pkgs; [
       libnotify
       mako

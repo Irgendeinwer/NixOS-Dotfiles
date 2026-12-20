@@ -22,17 +22,24 @@ from zoneinfo import ZoneInfo
 
 sys.dont_write_bytecode = True
 
-PLAN_PATH = Path(
+PLAN_DIR = Path(
     os.environ.get(
-        "JUNIX_PLAN_HELPER",
-        Path(__file__).resolve().parents[1] / "pkgs/scripts/plan.py",
+        "JUNIX_PLAN_DIR",
+        Path(__file__).resolve().parents[1] / "pkgs/scripts/plan",
     )
 )
-spec = importlib.util.spec_from_file_location("junix_plan", PLAN_PATH)
+spec = importlib.util.spec_from_file_location("plan", PLAN_DIR / "__init__.py", submodule_search_locations=[str(PLAN_DIR)])
 assert spec and spec.loader
-plan_mod = importlib.util.module_from_spec(spec)
-sys.modules["junix_plan"] = plan_mod
-spec.loader.exec_module(plan_mod)
+_plan_pkg = importlib.util.module_from_spec(spec)
+sys.modules["plan"] = _plan_pkg
+spec.loader.exec_module(_plan_pkg)
+
+from plan import (  # noqa: E402
+    cli as plan_cli, config as plan_config, daemon as plan_daemon,
+    desktop as plan_desktop, ics as plan_ics, parser as plan_parser,
+    planner as plan_planner, rofi as plan_rofi, store as plan_store,
+    sync as plan_sync,
+)
 
 TZ = ZoneInfo("Europe/Berlin")
 
@@ -283,7 +290,7 @@ class PlanEngineTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         root = Path(self.tmp.name)
-        self.cfg = plan_mod.PlanConfig(
+        self.cfg = plan_config.PlanConfig(
             vikunja_url="",
             radicale_url="",
             timezone="Europe/Berlin",
@@ -291,12 +298,12 @@ class PlanEngineTests(unittest.TestCase):
             data_dir=root / "data",
             runtime_dir=root / "run",
         )
-        self.store = plan_mod.PlanStore(self.cfg)
+        self.store = plan_store.PlanStore(self.cfg)
         self.addCleanup(self.store.close)
         self.ref = dt.datetime(2026, 11, 20, 13, 0, tzinfo=TZ)  # Friday
 
     def test_quick_capture_parses_steps_priority_project_and_times(self) -> None:
-        cap = plan_mod.parse_quick_capture(
+        cap = plan_parser.parse_quick_capture(
             "+ Prepare seminar talk tomorrow 16:00 !high #uni >> Read paper ~30m >> Build slides ~45m >> Rehearse ~20m",
             self.ref,
         )
@@ -309,7 +316,7 @@ class PlanEngineTests(unittest.TestCase):
         self.assertEqual([s.title for s in cap.steps], ["Read paper", "Build slides", "Rehearse"])
         self.assertEqual([s.estimate_min for s in cap.steps], [30, 45, 20])
 
-        ev = plan_mod.parse_quick_capture(
+        ev = plan_parser.parse_quick_capture(
             "@ Dentist 24.11.2026 14:30-15:15 @City_Clinic weekly",
             self.ref,
         )
@@ -322,20 +329,20 @@ class PlanEngineTests(unittest.TestCase):
 
     def test_time_aware_step_slotter_fits_gaps_and_preserves_step_order(self) -> None:
         # Appointment from 14:00 to 15:00 -> with 5m buffer, first free gap is 13:00..13:55 (55m)
-        ev_cap = plan_mod.parse_quick_capture("@ Seminar today 14:00-15:00 @Room101", self.ref)
+        ev_cap = plan_parser.parse_quick_capture("@ Seminar today 14:00-15:00 @Room101", self.ref)
         self.store.add_captured_event(ev_cap, self.ref)
 
         # Parent task with Step 1 (30m) + Step 2 (40m); plus a quick 15m errand
-        t_cap = plan_mod.parse_quick_capture(
+        t_cap = plan_parser.parse_quick_capture(
             "+ Linear Algebra today 20:00 !urgent #uni >> Read theorems ~30m >> Solve sheet ~40m",
             self.ref,
         )
         self.store.add_captured_task(t_cap, self.ref)
 
-        q_cap = plan_mod.parse_quick_capture("+ Reply to tutor today 21:00 ~15m !high #uni", self.ref)
+        q_cap = plan_parser.parse_quick_capture("+ Reply to tutor today 21:00 ~15m !high #uni", self.ref)
         self.store.add_captured_task(q_cap, self.ref)
 
-        day = plan_mod.compute_day_plan(self.store, self.ref)
+        day = plan_planner.compute_day_plan(self.store, self.ref)
         self.assertEqual(len(day.appointments), 1)
         # First gap is 13:00..13:55 (55m):
         # Step 1 ("Read theorems", 30m) slots 13:00..13:30 (+5m -> 13:35, leaving 20m).
@@ -363,18 +370,18 @@ class PlanEngineTests(unittest.TestCase):
             "EXDATE;TZID=Europe/Berlin:20261113T100000\r\n"
             "END:VEVENT\r\nEND:VCALENDAR\r\n"
         )
-        evs = plan_mod.parse_ics_events(ics, TZ)
+        evs = plan_ics.parse_ics_events(ics, TZ)
         self.assertEqual(len(evs), 1)
         # 2026-11-13 is excluded by EXDATE
-        self.assertEqual(plan_mod.expand_event_on_date(evs[0], dt.date(2026, 11, 13), TZ), [])
+        self.assertEqual(plan_ics.expand_event_on_date(evs[0], dt.date(2026, 11, 13), TZ), [])
         # 2026-11-20 matches weekly Friday
-        occ = plan_mod.expand_event_on_date(evs[0], dt.date(2026, 11, 20), TZ)
+        occ = plan_ics.expand_event_on_date(evs[0], dt.date(2026, 11, 20), TZ)
         self.assertEqual(len(occ), 1)
         self.assertEqual(occ[0][0].strftime("%H:%M"), "10:00")
         self.assertEqual(occ[0][1].strftime("%H:%M"), "11:30")
 
     def test_focus_dnd_ownership_and_lock_status_escaping(self) -> None:
-        cap = plan_mod.parse_quick_capture("+ Write <parser> & tests ~20m", self.ref)
+        cap = plan_parser.parse_quick_capture("+ Write <parser> & tests ~20m", self.ref)
         key = self.store.add_captured_task(cap, self.ref)
 
         dnd_state = {"on": False}
@@ -386,34 +393,35 @@ class PlanEngineTests(unittest.TestCase):
             dnd_state["on"] = enable
 
         with (
-            mock.patch.object(plan_mod, "is_mako_dnd_active", side_effect=fake_is_dnd),
-            mock.patch.object(plan_mod, "set_mako_dnd", side_effect=fake_set_dnd),
-            mock.patch.object(plan_mod, "show_osd"),
+            mock.patch.object(plan_desktop, "is_mako_dnd_active", side_effect=fake_is_dnd),
+            mock.patch.object(plan_desktop, "set_mako_dnd", side_effect=fake_set_dnd),
+            mock.patch.object(plan_desktop, "show_osd"),
+            mock.patch.object(plan_rofi, "show_osd"),
         ):
-            plan_mod.focus_start(self.store, key, self.ref)
+            plan_desktop.focus_start(self.store, key, self.ref)
             self.assertTrue(dnd_state["on"])
             lock_txt = self.cfg.lock_status_path.read_text(encoding="utf-8").strip()
             self.assertIn("&lt;parser&gt; &amp;", lock_txt)
-            plan_mod.focus_stop(self.store, self.ref, mark_done=True)
+            plan_desktop.focus_stop(self.store, self.ref, mark_done=True)
             # Focus owned DND, so stopping restores DND=False
             self.assertFalse(dnd_state["on"])
             self.assertEqual(self.store.get_task(key)["done"], 1)
 
             # Now test manual DND already active before Focus: Focus must NOT turn it off!
             key2 = self.store.add_captured_task(
-                plan_mod.parse_quick_capture("+ Second task ~15m", self.ref), self.ref
+                plan_parser.parse_quick_capture("+ Second task ~15m", self.ref), self.ref
             )
             dnd_state["on"] = True
-            plan_mod.focus_start(self.store, key2, self.ref)
-            plan_mod.focus_stop(self.store, self.ref, mark_done=False)
+            plan_desktop.focus_start(self.store, key2, self.ref)
+            plan_desktop.focus_stop(self.store, self.ref, mark_done=False)
             self.assertTrue(dnd_state["on"])
 
     def test_daemon_tick_fires_critical_appointment_and_deduplicates(self) -> None:
-        ev_cap = plan_mod.parse_quick_capture("@ Train 13:15-14:00 @Hbf", self.ref)
+        ev_cap = plan_parser.parse_quick_capture("@ Train 13:15-14:00 @Hbf", self.ref)
         self.store.add_captured_event(ev_cap, self.ref)
-        with mock.patch.object(plan_mod, "_spawn_action_notification"):
-            fired1 = plan_mod.daemon_tick(self.store, self.ref)
-            fired2 = plan_mod.daemon_tick(self.store, self.ref)
+        with mock.patch.object(plan_daemon, "_spawn_action_notification"):
+            fired1 = plan_daemon.daemon_tick(self.store, self.ref)
+            fired2 = plan_daemon.daemon_tick(self.store, self.ref)
         self.assertEqual(len(fired1), 1)
         self.assertEqual(fired1[0][0], "critical")
         self.assertIn("In 15m: Train", fired1[0][1])
@@ -440,18 +448,18 @@ class PlanEngineTests(unittest.TestCase):
 
         # Capture offline first
         parent_key = self.store.add_captured_task(
-            plan_mod.parse_quick_capture(
+            plan_parser.parse_quick_capture(
                 "+ Thesis chapter #research !urgent >> Literature ~30m >> Draft ~50m",
                 self.ref,
             ),
             self.ref,
         )
         ev_uid = self.store.add_captured_event(
-            plan_mod.parse_quick_capture("@ Advisor Meeting tomorrow 11:00-12:00 @Zoom", self.ref),
+            plan_parser.parse_quick_capture("@ Advisor Meeting tomorrow 11:00-12:00 @Zoom", self.ref),
             self.ref,
         )
 
-        res = plan_mod.sync_all(self.store, self.ref)
+        res = plan_sync.sync_all(self.store, self.ref)
         self.assertEqual(res["errors"], [])
         self.assertEqual(res["vikunja"], "ok")
         self.assertEqual(res["radicale"], "ok")
@@ -462,7 +470,7 @@ class PlanEngineTests(unittest.TestCase):
 
         # Simulate fresh second machine (e.g. junixbook pulling from junixsrv!)
         root2 = Path(self.tmp.name) / "laptop"
-        cfg2 = plan_mod.PlanConfig(
+        cfg2 = plan_config.PlanConfig(
             vikunja_url=base_url,
             vikunja_token="tk_test_123",
             radicale_url=base_url,
@@ -473,9 +481,9 @@ class PlanEngineTests(unittest.TestCase):
             data_dir=root2 / "data",
             runtime_dir=root2 / "run",
         )
-        store2 = plan_mod.PlanStore(cfg2)
+        store2 = plan_store.PlanStore(cfg2)
         self.addCleanup(store2.close)
-        res2 = plan_mod.sync_all(store2, self.ref)
+        res2 = plan_sync.sync_all(store2, self.ref)
         self.assertEqual(res2["errors"], [])
         pulled_tasks = store2.active_tasks()
         self.assertEqual(len(pulled_tasks), 3)
@@ -488,12 +496,12 @@ class PlanEngineTests(unittest.TestCase):
         # Delete on desktop and verify deletion propagates
         self.store.delete_item(parent_key, self.ref)
         self.store.delete_item(ev_uid, self.ref)
-        plan_mod.sync_all(self.store, self.ref)
+        plan_sync.sync_all(self.store, self.ref)
         self.assertEqual(len(mock_state.tasks), 0)
         self.assertEqual(len(mock_state.ics_objects), 0)
 
     def test_parser_default_project_semver_and_leading_event_number(self) -> None:
-        cap = plan_mod.parse_quick_capture(
+        cap = plan_parser.parse_quick_capture(
             "+ Ship v1.2.20 release notes ~20m",
             self.ref,
             default_project="Work",
@@ -502,11 +510,11 @@ class PlanEngineTests(unittest.TestCase):
         self.assertEqual(cap.title, "Ship v1.2.20 release notes")
         self.assertIsNone(cap.due_at)
 
-        cap_num = plan_mod.parse_quick_capture("+ Bump 1.2.20 dependency", self.ref)
+        cap_num = plan_parser.parse_quick_capture("+ Bump 1.2.20 dependency", self.ref)
         self.assertEqual(cap_num.title, "Bump 1.2.20 dependency")
         self.assertIsNone(cap_num.due_at)
 
-        ev = plan_mod.parse_quick_capture("@ 100m Sprint 14:00 30m @Track", self.ref)
+        ev = plan_parser.parse_quick_capture("@ 100m Sprint 14:00 30m @Track", self.ref)
         self.assertEqual(ev.title, "100m Sprint")
         self.assertEqual(ev.estimate_min, 30)
         self.assertEqual(ev.start_at, dt.datetime(2026, 11, 20, 14, 0, tzinfo=TZ))
@@ -537,7 +545,7 @@ class PlanEngineTests(unittest.TestCase):
             "END:VCALENDAR\r\n"
         )
         self.store.import_ics_text(ics, self.ref)
-        day_moved = plan_mod.compute_day_plan(self.store, self.ref)
+        day_moved = plan_planner.compute_day_plan(self.store, self.ref)
         # Only the moved 15:00-16:00 override appears on 2026-11-20 (no duplicate 10:00 master!)
         self.assertEqual(len(day_moved.appointments), 1)
         self.assertEqual(day_moved.appointments[0].title, "Weekly Sync (Moved)")
@@ -545,27 +553,27 @@ class PlanEngineTests(unittest.TestCase):
 
         # 2026-11-27 was STATUS:CANCELLED via RECURRENCE-ID -> 0 occurrences
         next_fri = dt.datetime(2026, 11, 27, 9, 0, tzinfo=TZ)
-        day_cancelled = plan_mod.compute_day_plan(self.store, next_fri)
+        day_cancelled = plan_planner.compute_day_plan(self.store, next_fri)
         self.assertEqual(day_cancelled.appointments, [])
 
     def test_commit_day_plan_keeps_auto_slots_flexible_and_preserves_split_estimate(self) -> None:
         # 20m free gap before 13:25..14:30 event -> 45m task splits 20m + 25m
-        ev_cap = plan_mod.parse_quick_capture("@ Call today 13:25-14:30", self.ref)
+        ev_cap = plan_parser.parse_quick_capture("@ Call today 13:25-14:30", self.ref)
         self.store.add_captured_event(ev_cap, self.ref)
         t_key = self.store.add_captured_task(
-            plan_mod.parse_quick_capture("+ Deep review ~45m !high", self.ref),
+            plan_parser.parse_quick_capture("+ Deep review ~45m !high", self.ref),
             self.ref,
         )
-        day1 = plan_mod.compute_day_plan(self.store, self.ref)
+        day1 = plan_planner.compute_day_plan(self.store, self.ref)
         self.assertEqual(len(day1.slotted), 2)
-        plan_mod.commit_day_plan(self.store, day1, self.ref)
+        plan_planner.commit_day_plan(self.store, day1, self.ref)
         row = self.store.get_task(t_key)
         self.assertEqual(row["auto_slotted"], 1)
 
         # Later at 14:35 (still undone), task must dynamically re-slot for its full 45m,
         # NOT freeze as a past 20m fixed_task!
         later = dt.datetime(2026, 11, 20, 14, 35, tzinfo=TZ)
-        day2 = plan_mod.compute_day_plan(self.store, later)
+        day2 = plan_planner.compute_day_plan(self.store, later)
         self.assertEqual([b for b in day2.appointments if b.kind == "fixed_task"], [])
         self.assertEqual(len(day2.slotted), 1)
         self.assertEqual(day2.slotted[0].key, t_key)
@@ -576,7 +584,7 @@ class PlanEngineTests(unittest.TestCase):
 
     def test_step_order_never_inverts_and_daemon_deduplicates_parent_and_steps(self) -> None:
         p_key = self.store.add_captured_task(
-            plan_mod.parse_quick_capture(
+            plan_parser.parse_quick_capture(
                 "+ Project milestone today 13:00 >> Step one ~20m >> Step two ~20m",
                 self.ref,
             ),
@@ -587,15 +595,15 @@ class PlanEngineTests(unittest.TestCase):
         # Give Step 2 higher priority and an earlier due timestamp than Step 1!
         self.store.conn.execute(
             "UPDATE tasks SET priority = 4, due_at = ? WHERE local_key = ?",
-            (plan_mod.to_utc_iso(self.ref - dt.timedelta(minutes=10)), steps[1]["local_key"]),
+            (plan_config.to_utc_iso(self.ref - dt.timedelta(minutes=10)), steps[1]["local_key"]),
         )
         self.store.conn.execute(
             "UPDATE tasks SET due_at = ? WHERE local_key = ?",
-            (plan_mod.to_utc_iso(self.ref), steps[0]["local_key"]),
+            (plan_config.to_utc_iso(self.ref), steps[0]["local_key"]),
         )
         self.store.conn.commit()
 
-        day = plan_mod.compute_day_plan(self.store, self.ref)
+        day = plan_planner.compute_day_plan(self.store, self.ref)
         self.assertEqual(
             [b.title for b in day.slotted],
             ["Step one", "Step two"],
@@ -605,29 +613,29 @@ class PlanEngineTests(unittest.TestCase):
         self.store.snooze_task(
             steps[0]["local_key"], self.ref + dt.timedelta(minutes=30), self.ref
         )
-        day_snz = plan_mod.compute_day_plan(self.store, self.ref)
+        day_snz = plan_planner.compute_day_plan(self.store, self.ref)
         self.assertEqual(day_snz.slotted, [])
 
         # Restore Step 1 due now and verify daemon_tick fires ONLY for Step 1 (not parent or Step 2)
         self.store.conn.execute(
             "UPDATE tasks SET snoozed_until = NULL, due_at = ? WHERE local_key = ?",
-            (plan_mod.to_utc_iso(self.ref), steps[0]["local_key"]),
+            (plan_config.to_utc_iso(self.ref), steps[0]["local_key"]),
         )
         self.store.conn.commit()
-        with mock.patch.object(plan_mod, "_spawn_action_notification"):
-            fired = plan_mod.daemon_tick(self.store, self.ref)
+        with mock.patch.object(plan_daemon, "_spawn_action_notification"):
+            fired = plan_daemon.daemon_tick(self.store, self.ref)
         self.assertEqual(len(fired), 1)
         self.assertEqual(fired[0][1], "Due: Step one")
 
     def test_rofi_hub_inline_capture_and_alt_shortcuts(self) -> None:
         for theme in (
-            plan_mod.ROFI_THEME_MAIN,
-            plan_mod.ROFI_THEME_SUB,
-            plan_mod.ROFI_THEME_INPUT,
+            plan_rofi.ROFI_THEME_MAIN,
+            plan_rofi.ROFI_THEME_SUB,
+            plan_rofi.ROFI_THEME_INPUT,
         ):
             self.assertIn("text-color: @fg1", theme)
-        self.assertIn("height: 0px;", plan_mod.ROFI_THEME_INPUT)
-        self.assertIn("listview { enabled: false; }", plan_mod.ROFI_THEME_INPUT)
+        self.assertIn("height: 0px;", plan_rofi.ROFI_THEME_INPUT)
+        self.assertIn("listview { enabled: false; }", plan_rofi.ROFI_THEME_INPUT)
         rofi_layout = Path(
             os.environ.get(
                 "JUNIX_ROFI_LAYOUT",
@@ -643,36 +651,38 @@ class PlanEngineTests(unittest.TestCase):
         )
 
         t_key = self.store.add_captured_task(
-            plan_mod.parse_quick_capture("+ Existing task ~25m", self.ref),
+            plan_parser.parse_quick_capture("+ Existing task ~25m", self.ref),
             self.ref,
         )
         with (
-            mock.patch.object(plan_mod, "now_local", return_value=self.ref),
-            mock.patch.object(plan_mod, "show_osd"),
-            mock.patch.object(plan_mod, "opportunistic_background_sync"),
+            mock.patch.object(plan_rofi, "now_local", return_value=self.ref),
+            mock.patch.object(plan_desktop, "show_osd"),
+            mock.patch.object(plan_rofi, "show_osd"),
+            mock.patch.object(plan_rofi, "opportunistic_background_sync"),
+            mock.patch.object(plan_daemon, "opportunistic_background_sync"),
         ):
             # Typing "+ Buy milk ~10m" while row 0 is still highlighted (idx=0, rc=0) must capture!
             with mock.patch.object(
-                plan_mod,
+                plan_rofi,
                 "_rofi_prompt",
                 return_value=(0, 0, "+ Buy milk ~10m", "Existing row"),
             ):
-                plan_mod.run_rofi_hub(self.store)
+                plan_rofi.run_rofi_hub(self.store)
             titles = {r["title"] for r in self.store.active_tasks()}
             self.assertIn("Buy milk", titles)
 
             # Pressing Alt+2 (rc=11) on Existing task snoozes it +15m
             with mock.patch.object(
-                plan_mod,
+                plan_rofi,
                 "_rofi_prompt",
                 return_value=(11, 0, "", "Existing task"),
             ):
-                plan_mod.run_rofi_hub(self.store)
-            snz = plan_mod.from_iso(self.store.get_task(t_key)["snoozed_until"], TZ)
+                plan_rofi.run_rofi_hub(self.store)
+            snz = plan_config.from_iso(self.store.get_task(t_key)["snoozed_until"], TZ)
             self.assertEqual(snz, self.ref + dt.timedelta(minutes=15))
 
     def test_description_tag_unanchored_html_and_cmd_auth_safe_write(self) -> None:
-        clean, est, step, auto = plan_mod.decode_task_description(
+        clean, est, step, auto = plan_config.decode_task_description(
             "<p>Notes before</p><p><!-- junix-plan:{\"est\":35,\"step\":2,\"auto\":1} --></p><p>Web UI note</p>"
         )
         self.assertEqual(est, 35)
@@ -691,7 +701,7 @@ class PlanEngineTests(unittest.TestCase):
         self.cfg.vikunja_url = "https://tasks.junixsrv.internal"
         self.cfg.radicale_url = "https://cal.junixsrv.internal"
 
-        args = plan_mod.build_parser().parse_args(
+        args = plan_cli.build_parser().parse_args(
             [
                 "auth",
                 "--vikunja-token",
@@ -703,11 +713,11 @@ class PlanEngineTests(unittest.TestCase):
             ]
         )
         with (
-            mock.patch.object(plan_mod, "load_config", return_value=plan_mod.PlanConfig()),
+            mock.patch.object(plan_cli, "load_config", return_value=plan_config.PlanConfig()),
             mock.patch("sys.stderr"),
             mock.patch("builtins.print"),
         ):
-            plan_mod.cmd_auth(self.cfg, args)
+            plan_cli.cmd_auth(self.cfg, args)
 
         written = (self.cfg.config_dir / "credentials.env").read_text(encoding="utf-8")
         self.assertIn("VIKUNJA_TOKEN=tk_interactive", written)
@@ -716,7 +726,7 @@ class PlanEngineTests(unittest.TestCase):
         self.assertEqual(ro_secret.read_text(encoding="utf-8"), "RADICALE_PASSWORD=from_sops\n")
 
         # Re-running cmd_auth with blank token ("leave blank to skip") preserves existing VIKUNJA_TOKEN!
-        args_skip = plan_mod.build_parser().parse_args(
+        args_skip = plan_cli.build_parser().parse_args(
             [
                 "auth",
                 "--vikunja-token",
@@ -728,11 +738,11 @@ class PlanEngineTests(unittest.TestCase):
             ]
         )
         with (
-            mock.patch.object(plan_mod, "load_config", return_value=plan_mod.PlanConfig()),
+            mock.patch.object(plan_cli, "load_config", return_value=plan_config.PlanConfig()),
             mock.patch("sys.stderr"),
             mock.patch("builtins.print"),
         ):
-            plan_mod.cmd_auth(self.cfg, args_skip)
+            plan_cli.cmd_auth(self.cfg, args_skip)
         written2 = (self.cfg.config_dir / "credentials.env").read_text(encoding="utf-8")
         self.assertIn("VIKUNJA_TOKEN=tk_interactive", written2)
         self.assertIn("RADICALE_PASSWORD=new_rad_pw", written2)
@@ -778,7 +788,7 @@ class PlanEngineTests(unittest.TestCase):
         self.cfg.radicale_password = "secret"
 
         # First sync pulls all 65 tasks across page 1 (50) + page 2 (15)
-        res1 = plan_mod.sync_all(self.store, self.ref)
+        res1 = plan_sync.sync_all(self.store, self.ref)
         self.assertEqual(res1["errors"], [])
         self.assertEqual(len(self.store.active_tasks()), 65)
         self.assertIsNotNone(self.store.get_task("vk-55"))
@@ -789,11 +799,11 @@ class PlanEngineTests(unittest.TestCase):
         # 3) SQLite write transaction must NEVER be open during any HTTP call!
         self.store.mark_task_done("vk-55", self.ref, done=True)
         self.store.add_captured_event(
-            plan_mod.parse_quick_capture("@ Sync Check 16:00-16:30", self.ref),
+            plan_parser.parse_quick_capture("@ Sync Check 16:00-16:30", self.ref),
             self.ref,
         )
         tx_states.clear()
-        res2 = plan_mod.sync_all(self.store, self.ref)
+        res2 = plan_sync.sync_all(self.store, self.ref)
         self.assertEqual(res2["errors"], [])
         self.assertEqual(len(self.store.active_tasks()), 65)
         self.assertTrue(mock_state.tasks[55]["done"])
@@ -840,15 +850,15 @@ class PlanEngineTests(unittest.TestCase):
             "SELECT raw_ics FROM events WHERE uid = 'doc-visit'"
         ).fetchone()
         self.assertIn("EXDATE;TZID=Europe/Berlin:20261113T090000", row["raw_ics"])
-        reparsed = plan_mod.parse_ics_events(row["raw_ics"], TZ)
+        reparsed = plan_ics.parse_ics_events(row["raw_ics"], TZ)
         self.assertIn(dt.date(2026, 11, 13), reparsed[0].exdates)
 
     def test_stale_focus_notification_ignores_newer_focus_session_and_hud_renders(self) -> None:
         k1 = self.store.add_captured_task(
-            plan_mod.parse_quick_capture("+ First step ~15m", self.ref), self.ref
+            plan_parser.parse_quick_capture("+ First step ~15m", self.ref), self.ref
         )
         k2 = self.store.add_captured_task(
-            plan_mod.parse_quick_capture("+ Second step ~25m", self.ref), self.ref
+            plan_parser.parse_quick_capture("+ Second step ~25m", self.ref), self.ref
         )
         captured_callbacks: list = []
 
@@ -856,21 +866,22 @@ class PlanEngineTests(unittest.TestCase):
             captured_callbacks.append(_kwargs["on_action"])
 
         with (
-            mock.patch.object(plan_mod, "is_mako_dnd_active", return_value=False),
-            mock.patch.object(plan_mod, "set_mako_dnd"),
-            mock.patch.object(plan_mod, "show_osd"),
-            mock.patch.object(plan_mod, "_spawn_action_notification", side_effect=fake_spawn),
+            mock.patch.object(plan_desktop, "is_mako_dnd_active", return_value=False),
+            mock.patch.object(plan_desktop, "set_mako_dnd"),
+            mock.patch.object(plan_desktop, "show_osd"),
+            mock.patch.object(plan_rofi, "show_osd"),
+            mock.patch.object(plan_daemon, "_spawn_action_notification", side_effect=fake_spawn),
         ):
-            plan_mod.focus_start(self.store, k1, self.ref)
+            plan_desktop.focus_start(self.store, k1, self.ref)
             # Advance past k1's 15m timer so daemon_tick emits Focus completion
             t_done = self.ref + dt.timedelta(minutes=16)
-            plan_mod.daemon_tick(self.store, t_done)
+            plan_daemon.daemon_tick(self.store, t_done)
             self.assertEqual(len(captured_callbacks), 1)
             stale_cb = captured_callbacks[0]
 
             # User finishes k1 via Rofi and immediately starts focusing on k2
-            plan_mod.focus_stop(self.store, t_done, mark_done=True)
-            plan_mod.focus_start(self.store, k2, t_done + dt.timedelta(seconds=5))
+            plan_desktop.focus_stop(self.store, t_done, mark_done=True)
+            plan_desktop.focus_start(self.store, k2, t_done + dt.timedelta(seconds=5))
 
             # Old Mako popup from k1 is dismissed or clicked -> must NOT touch k2!
             stale_cb("dismiss")
@@ -881,36 +892,36 @@ class PlanEngineTests(unittest.TestCase):
             self.assertEqual(self.store.get_task(k2)["done"], 0)
 
             # Smoke test Pulse HUD & JSON agenda rendering
-            hdr, body = plan_mod.build_pulse_summary(self.store, t_done + dt.timedelta(minutes=1))
+            hdr, body = plan_desktop.build_pulse_summary(self.store, t_done + dt.timedelta(minutes=1))
             self.assertIn("Focus", hdr)
             self.assertIn("Second step", body)
             buf = io.StringIO()
             with mock.patch("sys.stdout", buf):
-                self.assertEqual(plan_mod.cmd_agenda(self.store, as_json=True), 0)
+                self.assertEqual(plan_cli.cmd_agenda(self.store, as_json=True), 0)
             parsed_json = json.loads(buf.getvalue())
             self.assertEqual(parsed_json["focus"]["task_key"], k2)
 
     def test_tied_parent_steps_stay_contiguous_and_recommit_clears_bumped_slots(self) -> None:
         self.store.add_captured_task(
-            plan_mod.parse_quick_capture(
+            plan_parser.parse_quick_capture(
                 "+ Project Alpha !high >> Alpha 1 ~20m >> Alpha 2 ~20m", self.ref
             ),
             self.ref,
         )
         self.store.add_captured_task(
-            plan_mod.parse_quick_capture(
+            plan_parser.parse_quick_capture(
                 "+ Project Beta !high >> Beta 1 ~20m >> Beta 2 ~20m",
                 self.ref + dt.timedelta(seconds=1),
             ),
             self.ref + dt.timedelta(seconds=1),
         )
 
-        day1 = plan_mod.compute_day_plan(self.store, self.ref)
+        day1 = plan_planner.compute_day_plan(self.store, self.ref)
         self.assertEqual(
             [b.title for b in day1.slotted],
             ["Alpha 1", "Alpha 2", "Beta 1", "Beta 2"],
         )
-        self.assertEqual(plan_mod.commit_day_plan(self.store, day1, self.ref), 4)
+        self.assertEqual(plan_planner.commit_day_plan(self.store, day1, self.ref), 4)
 
         beta_rows = [
             r for r in self.store.active_tasks() if str(r["title"]).startswith("Beta ")
@@ -922,12 +933,12 @@ class PlanEngineTests(unittest.TestCase):
 
         # Add a busy block today leaving 13:00..13:50 (50m free), fitting Alpha 1+2 and bumping Beta 1+2
         self.store.add_captured_event(
-            plan_mod.parse_quick_capture("@ Long Workshop today 13:55-22:00", self.ref),
+            plan_parser.parse_quick_capture("@ Long Workshop today 13:55-22:00", self.ref),
             self.ref,
         )
-        day2 = plan_mod.compute_day_plan(self.store, self.ref)
+        day2 = plan_planner.compute_day_plan(self.store, self.ref)
         self.assertEqual([b.title for b in day2.slotted], ["Alpha 1", "Alpha 2"])
-        self.assertEqual(plan_mod.commit_day_plan(self.store, day2, self.ref), 2)
+        self.assertEqual(plan_planner.commit_day_plan(self.store, day2, self.ref), 2)
 
         for r in beta_rows:
             refreshed = self.store.get_task(str(r["local_key"]))
@@ -938,7 +949,7 @@ class PlanEngineTests(unittest.TestCase):
 
     def test_focus_extend_ignores_stale_popup_done_next_single_osd_and_done_releases_focus(self) -> None:
         p_key = self.store.add_captured_task(
-            plan_mod.parse_quick_capture(
+            plan_parser.parse_quick_capture(
                 "+ Thesis !high >> Draft intro ~15m >> Draft eval ~20m", self.ref
             ),
             self.ref,
@@ -961,28 +972,29 @@ class PlanEngineTests(unittest.TestCase):
             callbacks.append(_kwargs["on_action"])
 
         with (
-            mock.patch.object(plan_mod, "is_mako_dnd_active", return_value=False),
-            mock.patch.object(plan_mod, "set_mako_dnd", side_effect=dnd_calls.append),
-            mock.patch.object(plan_mod, "show_osd", side_effect=osd_msgs.append),
-            mock.patch.object(plan_mod, "opportunistic_background_sync"),
-            mock.patch.object(plan_mod, "_spawn_action_notification", side_effect=fake_spawn),
+            mock.patch.object(plan_desktop, "is_mako_dnd_active", return_value=False),
+            mock.patch.object(plan_desktop, "set_mako_dnd", side_effect=dnd_calls.append),
+            mock.patch.object(plan_desktop, "show_osd", side_effect=osd_msgs.append),
+            mock.patch.object(plan_rofi, "opportunistic_background_sync"),
+            mock.patch.object(plan_daemon, "opportunistic_background_sync"),
+            mock.patch.object(plan_daemon, "_spawn_action_notification", side_effect=fake_spawn),
         ):
-            plan_mod.focus_start(self.store, s1_key, self.ref)
+            plan_desktop.focus_start(self.store, s1_key, self.ref)
             t1 = self.ref + dt.timedelta(minutes=16)
-            plan_mod.daemon_tick(self.store, t1)
+            plan_daemon.daemon_tick(self.store, t1)
             self.assertEqual(len(callbacks), 1)
             first_cb = callbacks[0]
 
             # Extending via CLI invalidates the earlier completion popup on dismiss
-            plan_mod.focus_extend(self.store, 10, t1)
+            plan_desktop.focus_extend(self.store, 10, t1)
             first_cb("dismiss")
             self.assertEqual(self.store.get_focus()["active"], 1)
             self.assertEqual(self.store.get_focus()["task_key"], s1_key)
 
             # Now let the extended timer expire and click "done" (Done & Next)
             t2 = t1 + dt.timedelta(minutes=11)
-            with mock.patch.object(plan_mod, "now_local", return_value=t2):
-                plan_mod.daemon_tick(self.store, t2)
+            with mock.patch.object(plan_daemon, "now_local", return_value=t2):
+                plan_daemon.daemon_tick(self.store, t2)
                 self.assertEqual(len(callbacks), 2)
                 osd_msgs.clear()
                 callbacks[1]("done")
@@ -1012,14 +1024,14 @@ class PlanEngineTests(unittest.TestCase):
             "END:VEVENT\r\n"
             "END:VCALENDAR\r\n"
         )
-        evs = plan_mod.parse_ics_events(raw_ics, TZ)
+        evs = plan_ics.parse_ics_events(raw_ics, TZ)
         self.assertEqual(len(evs), 1)
         ev = evs[0]
         self.assertEqual(ev.summary, "Design Review")
         self.assertEqual(ev.description, "Path C:\\notes\nBring slides")
 
         # Round-trip escaping preserves literal "\n" after "\" (`C:\notes`) vs real newline
-        rebuilt = plan_mod.build_ics_document(
+        rebuilt = plan_ics.build_ics_document(
             uid=ev.uid,
             summary=ev.summary,
             dtstart=ev.dtstart,
@@ -1029,55 +1041,56 @@ class PlanEngineTests(unittest.TestCase):
             rrule=ev.rrule,
         )
         self.assertEqual(
-            plan_mod.parse_ics_events(rebuilt, TZ)[0].description,
+            plan_ics.parse_ics_events(rebuilt, TZ)[0].description,
             "Path C:\\notes\nBring slides",
         )
 
         # 2026-11-19 11:00 CET (10:00Z <= 2026-11-20T09:00:00Z) matches;
         # 2026-11-20 11:00 CET (10:00Z > 2026-11-20T09:00:00Z) is excluded!
-        self.assertEqual(len(plan_mod.expand_event_on_date(ev, dt.date(2026, 11, 19), TZ)), 1)
-        self.assertEqual(plan_mod.expand_event_on_date(ev, dt.date(2026, 11, 20), TZ), [])
+        self.assertEqual(len(plan_ics.expand_event_on_date(ev, dt.date(2026, 11, 19), TZ)), 1)
+        self.assertEqual(plan_ics.expand_event_on_date(ev, dt.date(2026, 11, 20), TZ), [])
 
         # Bare duration tokens before an event clock stay in title; trailing bare duration parses
-        ev_room = plan_mod.parse_quick_capture("@ Room 2m 14:00", self.ref)
+        ev_room = plan_parser.parse_quick_capture("@ Room 2m 14:00", self.ref)
         self.assertEqual(ev_room.title, "Room 2m")
         self.assertEqual(int((ev_room.end_at - ev_room.start_at).total_seconds() // 60), 60)
 
-        ev_sem = plan_mod.parse_quick_capture(
+        ev_sem = plan_parser.parse_quick_capture(
             "@ Weekly Seminar mon 10:15 90m weekly", self.ref
         )
         self.assertEqual(ev_sem.title, "Weekly Seminar")
         self.assertEqual(ev_sem.rrule, "FREQ=WEEKLY")
         self.assertEqual(int((ev_sem.end_at - ev_sem.start_at).total_seconds() // 60), 90)
 
-        t_custom_est = plan_mod.parse_quick_capture(
+        t_custom_est = plan_parser.parse_quick_capture(
             "+ Sheet >> Part 1 >> Part 2", self.ref, default_estimate_minutes=40
         )
         self.assertEqual(t_custom_est.estimate_min, 80)
 
     def test_lock_pill_three_segment_cap_unchanged_skip_and_cmd_auth_clean_error(self) -> None:
         t_key = self.store.add_captured_task(
-            plan_mod.parse_quick_capture(
+            plan_parser.parse_quick_capture(
                 "+ Very Long Focused Kernel Debugging Step ~45m", self.ref
             ),
             self.ref,
         )
         self.store.add_captured_event(
-            plan_mod.parse_quick_capture(
+            plan_parser.parse_quick_capture(
                 "@ Distributed Systems Architecture Lecture today 14:30-16:00", self.ref
             ),
             self.ref,
         )
         with (
-            mock.patch.object(plan_mod, "is_mako_dnd_active", return_value=True),
-            mock.patch.object(plan_mod, "show_osd"),
+            mock.patch.object(plan_desktop, "is_mako_dnd_active", return_value=True),
+            mock.patch.object(plan_desktop, "show_osd"),
+            mock.patch.object(plan_rofi, "show_osd"),
         ):
-            plan_mod.focus_start(self.store, t_key, self.ref)
+            plan_desktop.focus_start(self.store, t_key, self.ref)
 
         self.cfg.lock_status_path.unlink(missing_ok=True)
-        with mock.patch.object(plan_mod, "atomic_write", wraps=plan_mod.atomic_write) as aw_spy:
-            line1 = plan_mod.write_lock_status(self.store, self.ref)
-            line2 = plan_mod.write_lock_status(self.store, self.ref)
+        with mock.patch.object(plan_desktop, "atomic_write", wraps=plan_config.atomic_write) as aw_spy:
+            line1 = plan_desktop.write_lock_status(self.store, self.ref)
+            line2 = plan_desktop.write_lock_status(self.store, self.ref)
             self.assertEqual(line1, line2)
             self.assertEqual(aw_spy.call_count, 1)
         unescaped = html.unescape(line1)
@@ -1087,23 +1100,23 @@ class PlanEngineTests(unittest.TestCase):
         self.assertLessEqual(len(unescaped), 62)
 
         # cmd_auth handles unreachable server cleanly without traceback and returns exit code 1
-        bad_cfg = plan_mod.PlanConfig(
+        bad_cfg = plan_config.PlanConfig(
             vikunja_url="http://127.0.0.1:1",
             vikunja_token="tk_bad",
             config_dir=self.cfg.config_dir,
             data_dir=self.cfg.data_dir,
             runtime_dir=self.cfg.runtime_dir,
         )
-        args = plan_mod.build_parser().parse_args(
+        args = plan_cli.build_parser().parse_args(
             ["auth", "--vikunja-token", "tk_bad", "--radicale-user", "irgendeinwer", "--radicale-password", ""]
         )
         err_buf = io.StringIO()
         with (
-            mock.patch.object(plan_mod, "load_config", return_value=bad_cfg),
+            mock.patch.object(plan_cli, "load_config", return_value=bad_cfg),
             mock.patch("sys.stdout", io.StringIO()),
             mock.patch("sys.stderr", err_buf),
         ):
-            rc = plan_mod.cmd_auth(self.cfg, args)
+            rc = plan_cli.cmd_auth(self.cfg, args)
         self.assertEqual(rc, 1)
         self.assertIn("Vikunja unreachable", err_buf.getvalue())
         self.assertNotIn("Traceback", err_buf.getvalue())
@@ -1111,19 +1124,19 @@ class PlanEngineTests(unittest.TestCase):
     def test_remote_completion_releases_focus_overnight_span_and_daemon_reloads_creds(self) -> None:
         # 1. Overnight event span renders 20:00-24:00 on day 1 and 00:00-02:00 on day 2
         self.store.add_captured_event(
-            plan_mod.parse_quick_capture("@ Night Hackathon today 20:00-02:00", self.ref),
+            plan_parser.parse_quick_capture("@ Night Hackathon today 20:00-02:00", self.ref),
             self.ref,
         )
-        day_fri = plan_mod.compute_day_plan(self.store, self.ref)
-        day_sat = plan_mod.compute_day_plan(
+        day_fri = plan_planner.compute_day_plan(self.store, self.ref)
+        day_sat = plan_planner.compute_day_plan(
             self.store, self.ref + dt.timedelta(days=1)
         )
         self.assertEqual(
-            plan_mod._format_block_span(day_fri.appointments[0], day_fri.date, sep="-"),
+            plan_desktop._format_block_span(day_fri.appointments[0], day_fri.date, sep="-"),
             "20:00-24:00",
         )
         self.assertEqual(
-            plan_mod._format_block_span(day_sat.appointments[0], day_sat.date, sep="-"),
+            plan_desktop._format_block_span(day_sat.appointments[0], day_sat.date, sep="-"),
             "00:00-02:00",
         )
 
@@ -1154,24 +1167,25 @@ class PlanEngineTests(unittest.TestCase):
         base_url = f"http://127.0.0.1:{server.server_port}"
         self.cfg.vikunja_url = base_url
         self.cfg.vikunja_token = "tk_live"
-        plan_mod.sync_all(self.store, self.ref)
+        plan_sync.sync_all(self.store, self.ref)
 
         dnd_calls: list[bool] = []
         with (
-            mock.patch.object(plan_mod, "is_mako_dnd_active", return_value=False),
-            mock.patch.object(plan_mod, "set_mako_dnd", side_effect=dnd_calls.append),
-            mock.patch.object(plan_mod, "show_osd"),
+            mock.patch.object(plan_desktop, "is_mako_dnd_active", return_value=False),
+            mock.patch.object(plan_desktop, "set_mako_dnd", side_effect=dnd_calls.append),
+            mock.patch.object(plan_desktop, "show_osd"),
+            mock.patch.object(plan_rofi, "show_osd"),
         ):
-            plan_mod.focus_start(self.store, "vk-1", self.ref)
+            plan_desktop.focus_start(self.store, "vk-1", self.ref)
             self.assertEqual(self.store.get_focus()["active"], 1)
             dnd_calls.clear()
             mock_state.tasks[1]["done"] = True
-            plan_mod.sync_all(self.store, self.ref + dt.timedelta(minutes=2))
+            plan_sync.sync_all(self.store, self.ref + dt.timedelta(minutes=2))
             self.assertEqual(self.store.get_focus()["active"], 0)
             self.assertIn(False, dnd_calls)
 
         # 3. run_daemon reloads load_config() and syncs immediately once credentials appear
-        cfg_no_creds = plan_mod.PlanConfig(
+        cfg_no_creds = plan_config.PlanConfig(
             vikunja_url=base_url,
             vikunja_token="",
             sync_interval_sec=3600,
@@ -1179,7 +1193,7 @@ class PlanEngineTests(unittest.TestCase):
             data_dir=self.cfg.data_dir,
             runtime_dir=self.cfg.runtime_dir,
         )
-        cfg_with_creds = plan_mod.PlanConfig(
+        cfg_with_creds = plan_config.PlanConfig(
             vikunja_url=base_url,
             vikunja_token="tk_live",
             sync_interval_sec=3600,
@@ -1203,17 +1217,17 @@ class PlanEngineTests(unittest.TestCase):
                 return it["n"] >= 2
 
         with (
-            mock.patch.object(plan_mod.threading, "Event", return_value=FakeEvent()),
-            mock.patch.object(plan_mod.signal, "signal"),
-            mock.patch.object(plan_mod, "load_config", side_effect=lambda: configs[it["n"]]),
+            mock.patch.object(plan_daemon.threading, "Event", return_value=FakeEvent()),
+            mock.patch.object(plan_daemon.signal, "signal"),
+            mock.patch.object(plan_daemon, "load_config", side_effect=lambda: configs[it["n"]]),
             mock.patch.object(
-                plan_mod,
+                plan_daemon,
                 "sync_all",
                 side_effect=lambda st, _now: sync_tokens_seen.append(st.cfg.vikunja_token) or {"errors": []},
             ),
-            mock.patch.object(plan_mod, "daemon_tick", return_value=[]),
+            mock.patch.object(plan_daemon, "daemon_tick", return_value=[]),
         ):
-            plan_mod.run_daemon(cfg_no_creds)
+            plan_daemon.run_daemon(cfg_no_creds)
 
         # Both tick 0 (initial startup) AND tick 1 (immediately upon new token, despite 3600s interval!) synced!
         self.assertEqual(sync_tokens_seen, ["", "tk_live"])
@@ -1230,29 +1244,29 @@ class PlanEngineTests(unittest.TestCase):
         ]
         for raw, expected_title, expected_est in prose_cases:
             with self.subTest(raw=raw):
-                cap = plan_mod.parse_quick_capture(raw, self.ref)
+                cap = plan_parser.parse_quick_capture(raw, self.ref)
                 self.assertEqual(cap.title, expected_title)
                 self.assertIsNone(cap.due_at)
                 self.assertEqual(cap.estimate_min, expected_est)
 
         # Genuine German and English date/weekday tokens still parse cleanly (self.ref = Fri 2026-11-20 -> next Fri = 2026-11-27)
-        c_fri = plan_mod.parse_quick_capture("+ Call landlord fri 10:00 ~15m !med #home", self.ref)
+        c_fri = plan_parser.parse_quick_capture("+ Call landlord fri 10:00 ~15m !med #home", self.ref)
         self.assertEqual(c_fri.title, "Call landlord")
         self.assertEqual(c_fri.due_at, dt.datetime(2026, 11, 27, 10, 0, tzinfo=TZ))
 
-        c_do = plan_mod.parse_quick_capture("+ Abgabe am Do 18:00", self.ref)
+        c_do = plan_parser.parse_quick_capture("+ Abgabe am Do 18:00", self.ref)
         self.assertEqual(c_do.title, "Abgabe")
         self.assertEqual(c_do.due_at, dt.datetime(2026, 11, 26, 18, 0, tzinfo=TZ))
 
-        c_sa = plan_mod.parse_quick_capture("+ Putzen Sa", self.ref)
+        c_sa = plan_parser.parse_quick_capture("+ Putzen Sa", self.ref)
         self.assertEqual(c_sa.title, "Putzen")
         self.assertEqual(c_sa.due_at, dt.datetime(2026, 11, 21, 18, 0, tzinfo=TZ))
 
-        c_dent = plan_mod.parse_quick_capture("@ Dentist 24.11. 14:30-15:15 @Clinic weekly", self.ref)
+        c_dent = plan_parser.parse_quick_capture("@ Dentist 24.11. 14:30-15:15 @Clinic weekly", self.ref)
         self.assertEqual(c_dent.title, "Dentist")
         self.assertEqual(c_dent.start_at, dt.datetime(2026, 11, 24, 14, 30, tzinfo=TZ))
 
-        c_exam = plan_mod.parse_quick_capture("@ Exam 1.2. 09:00", self.ref)
+        c_exam = plan_parser.parse_quick_capture("@ Exam 1.2. 09:00", self.ref)
         self.assertEqual(c_exam.title, "Exam")
         self.assertEqual(c_exam.start_at, dt.datetime(2027, 2, 1, 9, 0, tzinfo=TZ))
 
@@ -1281,15 +1295,15 @@ class PlanEngineTests(unittest.TestCase):
         self.cfg.vikunja_token = "tk_sync_safe"
 
         t_key = self.store.add_captured_task(
-            plan_mod.parse_quick_capture("+ Single remote task ~30m", self.ref),
+            plan_parser.parse_quick_capture("+ Single remote task ~30m", self.ref),
             self.ref,
         )
 
         # 1. Concurrent sync_all across two connections must serialize via flock and create ONLY 1 task
         def worker_sync() -> dict:
-            st = plan_mod.PlanStore(self.cfg)
+            st = plan_store.PlanStore(self.cfg)
             try:
-                return plan_mod.sync_all(st, self.ref)
+                return plan_sync.sync_all(st, self.ref)
             finally:
                 st.close()
 
@@ -1308,9 +1322,9 @@ class PlanEngineTests(unittest.TestCase):
         mock_state.on_request = None
 
         # 2. Commit auto-slotted window, drag in Vikunja Web UI, and verify auto_slotted=0 persists across Sync 1, 2, & 3
-        day = plan_mod.compute_day_plan(self.store, self.ref)
-        plan_mod.commit_day_plan(self.store, day, self.ref)
-        plan_mod.sync_all(self.store, self.ref)
+        day = plan_planner.compute_day_plan(self.store, self.ref)
+        plan_planner.commit_day_plan(self.store, day, self.ref)
+        plan_sync.sync_all(self.store, self.ref)
         self.assertEqual(self.store.get_task(t_key)["auto_slotted"], 1)
 
         # Simulate Vikunja Web UI drag (updates start_date/end_date without touching description tag)
@@ -1319,7 +1333,7 @@ class PlanEngineTests(unittest.TestCase):
         mock_state.tasks[rid]["updated"] = "2026-11-20T13:05:00Z"
 
         for cycle in range(1, 4):
-            res = plan_mod.sync_all(self.store, self.ref + dt.timedelta(minutes=cycle))
+            res = plan_sync.sync_all(self.store, self.ref + dt.timedelta(minutes=cycle))
             self.assertEqual(res["errors"], [])
             self.assertEqual(
                 self.store.get_task(t_key)["auto_slotted"],
@@ -1331,7 +1345,7 @@ class PlanEngineTests(unittest.TestCase):
         # 3. Remote deletion on Vikunja + local edit must recover cleanly from HTTP 404 on update_task
         del mock_state.tasks[rid]
         self.store.mark_task_done(t_key, self.ref + dt.timedelta(minutes=5), done=True)
-        res_404 = plan_mod.sync_all(self.store, self.ref + dt.timedelta(minutes=6))
+        res_404 = plan_sync.sync_all(self.store, self.ref + dt.timedelta(minutes=6))
         self.assertEqual(res_404["errors"], [])
         self.assertIsNone(self.store.get_task(t_key))
 
@@ -1349,12 +1363,12 @@ class PlanEngineTests(unittest.TestCase):
             "END:VCALENDAR\r\n"
         )
         self.store.import_ics_text(ics, self.ref)
-        day_sat = plan_mod.compute_day_plan(
+        day_sat = plan_planner.compute_day_plan(
             self.store, dt.datetime(2026, 11, 21, 0, 30, tzinfo=TZ)
         )
         self.assertEqual(len(day_sat.appointments), 1)
         self.assertEqual(
-            plan_mod._format_block_span(day_sat.appointments[0], day_sat.date, sep="-"),
+            plan_desktop._format_block_span(day_sat.appointments[0], day_sat.date, sep="-"),
             "00:00-02:00",
         )
 
@@ -1375,11 +1389,11 @@ class PlanEngineTests(unittest.TestCase):
             return proc
 
         with (
-            mock.patch.object(plan_mod.shutil, "which", return_value="/usr/bin/notify-send"),
-            mock.patch.object(plan_mod.threading, "Thread", side_effect=SyncThread),
-            mock.patch.object(plan_mod.subprocess, "run", side_effect=fake_run),
+            mock.patch.object(plan_daemon.shutil, "which", return_value="/usr/bin/notify-send"),
+            mock.patch.object(plan_daemon.threading, "Thread", side_effect=SyncThread),
+            mock.patch.object(plan_daemon.subprocess, "run", side_effect=fake_run),
         ):
-            plan_mod._spawn_action_notification(
+            plan_daemon._spawn_action_notification(
                 self.cfg,
                 "Due: Write <parser> & tests",
                 "R&D <core>  •  ~25m",
@@ -1392,12 +1406,12 @@ class PlanEngineTests(unittest.TestCase):
 
         # 3. PRAGMA user_version is set so reopening PlanStore skips executescript DDL
         uv = self.store.conn.execute("PRAGMA user_version").fetchone()[0]
-        self.assertEqual(uv, plan_mod.PlanStore.SCHEMA_VERSION)
-        st2 = plan_mod.PlanStore(self.cfg)
+        self.assertEqual(uv, plan_store.PlanStore.SCHEMA_VERSION)
+        st2 = plan_store.PlanStore(self.cfg)
         self.addCleanup(st2.close)
         self.assertEqual(
             st2.conn.execute("PRAGMA user_version").fetchone()[0],
-            plan_mod.PlanStore.SCHEMA_VERSION,
+            plan_store.PlanStore.SCHEMA_VERSION,
         )
 
     def test_dcal_provisioning_and_rofi_calendar_launch(self) -> None:
@@ -1412,7 +1426,7 @@ class PlanEngineTests(unittest.TestCase):
             proc.stderr = ""
             return proc
 
-        auth_cfg = plan_mod.PlanConfig(
+        auth_cfg = plan_config.PlanConfig(
             config_dir=self.cfg.config_dir,
             data_dir=self.cfg.data_dir,
             vikunja_url="https://tasks.junixsrv.internal",
@@ -1429,10 +1443,10 @@ class PlanEngineTests(unittest.TestCase):
             credentials_file="",
         )
         with (
-            mock.patch.object(plan_mod.shutil, "which", return_value="/usr/bin/dcal"),
-            mock.patch.object(plan_mod.subprocess, "run", side_effect=fake_dcal_run),
+            mock.patch.object(plan_cli.shutil, "which", return_value="/usr/bin/dcal"),
+            mock.patch.object(plan_cli.subprocess, "run", side_effect=fake_dcal_run),
         ):
-            rc = plan_mod._provision_dcal_accounts(auth_cfg)
+            rc = plan_cli._provision_dcal_accounts(auth_cfg)
         self.assertEqual(rc, 0)
         self.assertEqual(len(seen_calls), 2)
         self.assertIn("https://cal.junixsrv.internal", seen_calls[0][0])
@@ -1459,11 +1473,11 @@ class PlanEngineTests(unittest.TestCase):
             return mock.MagicMock()
 
         with (
-            mock.patch.object(plan_mod.shutil, "which", side_effect=fake_which),
-            mock.patch.object(plan_mod, "_rofi_prompt", side_effect=fake_rofi_prompt),
-            mock.patch.object(plan_mod.subprocess, "Popen", side_effect=fake_popen),
+            mock.patch.object(plan_rofi.shutil, "which", side_effect=fake_which),
+            mock.patch.object(plan_rofi, "_rofi_prompt", side_effect=fake_rofi_prompt),
+            mock.patch.object(plan_desktop.subprocess, "Popen", side_effect=fake_popen),
         ):
-            self.assertEqual(plan_mod.run_rofi_hub(self.store), 0)
+            self.assertEqual(plan_rofi.run_rofi_hub(self.store), 0)
         self.assertEqual(spawned, [["/usr/bin/dcal", "show"]])
 
 
