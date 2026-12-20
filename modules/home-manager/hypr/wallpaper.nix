@@ -112,54 +112,16 @@ in
             PartOf = [ "mpvpaper.service" ];
           };
           Service = {
-            ExecStart = pkgs.writeShellScript "mpvpaper-autopause" ''
-              LAST_STATE="unknown"
-              MPV_SOCK="${mpvSocket}"
-
-              # Ensure the cache directory exists so mpv can create the socket
-              mkdir -p "$(dirname "$MPV_SOCK")"
-
-              update_state() {
-                if [ ! -S "$MPV_SOCK" ]; then return; fi
-
-                WINDOWS=$(${hyprctl} activeworkspace -j 2>/dev/null | ${jq} -r '.windows // empty' 2>/dev/null || true)
-                case "$WINDOWS" in
-                  ""|*[!0-9]*) return ;;
-                esac
-
-                if [ "$WINDOWS" -gt 0 ] && [ "$LAST_STATE" != "paused" ]; then
-                  echo '{"command": ["set_property", "pause", true]}' | ${socat} - UNIX-CONNECT:"$MPV_SOCK" >/dev/null 2>&1 || true
-                  LAST_STATE="paused"
-                elif [ "$WINDOWS" -eq 0 ] && [ "$LAST_STATE" != "playing" ]; then
-                  echo '{"command": ["set_property", "pause", false]}' | ${socat} - UNIX-CONNECT:"$MPV_SOCK" >/dev/null 2>&1 || true
-                  LAST_STATE="playing"
-                fi
-              }
-
-              while true; do
-                RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(${pkgs.coreutils}/bin/id -u)}"
-                HYPR_SIG="''${HYPRLAND_INSTANCE_SIGNATURE:-$(ls -t "$RUNTIME_DIR/hypr/" 2>/dev/null | head -n 1)}"
-                HYPR_SOCKET="$RUNTIME_DIR/hypr/$HYPR_SIG/.socket2.sock"
-
-                if [ ! -S "$HYPR_SOCKET" ] || [ ! -S "$MPV_SOCK" ]; then
-                  sleep 2
-                  continue
-                fi
-
-                update_state
-
-                # Listen to Hyprland events
-                ${socat} -u UNIX-CONNECT:"$HYPR_SOCKET" - | while read -r line; do
-                  case "$line" in
-                    openwindow*|closewindow*|workspace*|movewindow*)
-                      update_state
-                      ;;
-                  esac
-                done
-
-                sleep 1
-              done
-            '';
+            ExecStart = pkgs.writeShellScript "mpvpaper-autopause" (
+              ''
+                MPV_SOCK=${escapeShellArg mpvSocket}
+                HYPRCTL=${escapeShellArg hyprctl}
+                JQ=${escapeShellArg jq}
+                SOCAT=${escapeShellArg socat}
+                ID_BIN=${escapeShellArg "${pkgs.coreutils}/bin/id"}
+              ''
+              + builtins.readFile ./scripts/mpvpaper-autopause.sh
+            );
             Restart = "always";
             RestartSec = "3";
           };
