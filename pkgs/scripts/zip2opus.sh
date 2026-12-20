@@ -28,14 +28,21 @@ find_audio() {
 }
 
 tmp_path=""
+temp_dir=""
+
+cleanup_temp_dir() {
+  if [[ -n "${temp_dir-}" && -d "$temp_dir" ]]; then
+    chmod -R u+rwX "$temp_dir" 2>/dev/null || true
+    rm -rf "$temp_dir"
+  fi
+  temp_dir=""
+}
 
 cleanup() {
   if [[ -n "${tmp_path-}" && -f "$tmp_path" ]]; then
     rm -f "$tmp_path"
   fi
-  if [[ -n "${temp_dir-}" && -d "$temp_dir" ]]; then
-    rm -rf "$temp_dir"
-  fi
+  cleanup_temp_dir
 }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -45,7 +52,12 @@ sanitize() {
   # Filesystem-safe component: also neutralizes characters that are
   # illegal on exFAT/NTFS, since the library often lives on USB media.
   local value
-  value=$(printf '%s' "$1" | tr '\n\r\t' '   ' | sed 's/[\/:*?"<>|]/_/g' | sed 's/  */ /g' | sed 's/^ *//;s/ *$//;s/\.*$//')
+  value=$(
+    printf '%s' "$1" \
+      | LC_ALL=C tr -d '\000-\010\013\014\016-\037\177' \
+      | LC_ALL=C tr '\n\r\t/\\:*?"<>|' '   _________' \
+      | sed 's/  */ /g;s/^ *//;s/[. ]*$//'
+  )
 
   # DOS device names are reserved on Windows filesystems even when the
   # directory is created from Linux.
@@ -61,24 +73,26 @@ sanitize() {
 # limits are in bytes (commonly 255), and long titles otherwise make
 # ffmpeg or mv fail with ENAMETOOLONG.
 truncate_bytes() {
+  local LC_ALL=C
   local value="$1"
   local max_bytes="$2"
-  local byte_count
-  byte_count=$(LC_ALL=C printf '%s' "$value" | wc -c)
-  if [ "$byte_count" -le "$max_bytes" ]; then
+  if [ "$max_bytes" -le 0 ]; then
+    return 0
+  fi
+  if [ "${#value}" -le "$max_bytes" ]; then
     printf '%s' "$value"
     return 0
   fi
   # Cut at max_bytes, then drop any incomplete trailing UTF-8 sequence.
-  local LC_ALL=C out
-  out=$(printf '%s' "$value" | head -c "$max_bytes")
+  local out="${value:0:max_bytes}"
+  local orig_out="$out"
   local cont=0 last byte need
   while [ -n "$out" ]; do
     last="${out: -1}"
     printf -v byte '%d' "'$last"
     if [ "$byte" -lt 128 ]; then
       break
-    elif [ "$byte" -ge 128 ] && [ "$byte" -le 191 ]; then
+    elif [ "$byte" -le 191 ]; then
       cont=$((cont + 1))
       out="${out%?}"
     else
@@ -91,7 +105,7 @@ truncate_bytes() {
         need=3
       fi
       if [ "$need" -gt 0 ] && [ "$cont" -eq "$need" ]; then
-        out=$(printf '%s' "$value" | head -c "$max_bytes")
+        out="$orig_out"
       else
         out="${out%?}"
       fi
@@ -99,6 +113,25 @@ truncate_bytes() {
     fi
   done
   printf '%s' "$out"
+}
+
+# Sanitize and truncate a path component without exposing trailing
+# spaces/dots or DOS reserved names after byte truncation.
+clean_component() {
+  local value
+  value=$(sanitize "$1")
+  value=$(truncate_bytes "$value" "$2")
+  while :; do
+    case "$value" in
+      *[.] | *[' ']) value="${value%?}" ;;
+      *) break ;;
+    esac
+  done
+  local upper="${value^^}"
+  case "$upper" in
+    CON | PRN | AUX | NUL | COM[1-9] | LPT[1-9]) value="${value}_" ;;
+  esac
+  printf '%s' "$value"
 }
 
 # Folder artist for an album. Semicolon and double-slash are treated as
@@ -121,8 +154,7 @@ disc_from_path() {
     return 0
   fi
 
-  local dir_lc
-  dir_lc=$(printf '%s' "$dir_path" | tr '[:upper:]' '[:lower:]')
+  local dir_lc="${dir_path,,}"
   if [[ "$dir_lc" =~ (^|[^a-z0-9])(disc|disk|cd)[[:space:]_-]*([0-9]+)([^0-9]|$) ]]; then
     printf '%s' "${BASH_REMATCH[3]}"
   fi
@@ -131,8 +163,7 @@ disc_from_path() {
 disc_from_filename() {
   local base="${1##*/}"
   local stem="${base%.*}"
-  local stem_lc
-  stem_lc=$(printf '%s' "$stem" | tr '[:upper:]' '[:lower:]')
+  local stem_lc="${stem,,}"
   if [[ "$stem_lc" =~ ^(disc|disk|cd)[[:space:]_-]*([0-9]+)([[:space:]_-]|$) ]]; then
     printf '%s' "${BASH_REMATCH[2]}"
   elif [[ "$stem_lc" =~ ^([0-9]{1,2})[-.]([0-9]{1,3})([[:space:]_-]|$) ]]; then
@@ -153,6 +184,8 @@ durations_match() {
 # Sets the globals raw_title/raw_track/raw_disc/raw_artist/raw_album
 # and raw_album_artist. Track artist and album artist deliberately stay
 # separate: compilations must keep their per-track performers.
+# Reads stream_tags as well as format_tags so Ogg/Opus/Vorbis files are
+# covered; format_tags is printed last by ffprobe and takes precedence.
 load_tags() {
   local file="$1"
   raw_title=""
@@ -163,11 +196,11 @@ load_tags() {
   raw_album_artist=""
 
   while IFS= read -r line; do
-    line=$(printf '%s' "$line" | tr -d '\r')
+    line="${line//$'\r'/}"
     if [[ "$line" =~ ^TAG:([^=]+)=(.*)$ ]]; then
-      local key
-      key=$(printf '%s' "${BASH_REMATCH[1]}" | tr '[:upper:]' '[:lower:]')
+      local key="${BASH_REMATCH[1],,}"
       local val="${BASH_REMATCH[2]}"
+      [ -n "$val" ] || continue
       case "$key" in
         title) raw_title="$val" ;;
         track) raw_track="$val" ;;
@@ -177,7 +210,7 @@ load_tags() {
         album) raw_album="$val" ;;
       esac
     fi
-  done < <(ffprobe -v error -show_entries format_tags -of default=noprint_wrappers=1 "$file" 2>/dev/null)
+  done < <(ffprobe -v error -select_streams a:0 -show_entries format_tags:stream_tags -of default=noprint_wrappers=1 "$file" 2>/dev/null)
 }
 
 get_opus_source_tag() {
@@ -220,6 +253,14 @@ already_imported() {
   [ -n "$import_match" ]
 }
 
+report_skip() {
+  if [ "$import_match" = "duration" ]; then
+    echo "   ⏭️  Skipping (already converted/imported / legacy): $(basename "$1")"
+  else
+    echo "   ⏭️  Skipping (already converted/imported): $(basename "$1")"
+  fi
+}
+
 for cmd in ffmpeg ffprobe opustags unar; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
     echo "❌ Missing dependency: $cmd (expected from the Nix runtime inputs)"
@@ -240,9 +281,10 @@ for archive in *.[zZ][iI][pP] *.7[zZ] *.[rR][aA][rR]; do
 
   if ! unar -o "$temp_dir" -f -D -q "$archive"; then
     echo "   ❌ Extraction failed. Skipping."
-    rm -rf "$temp_dir"
+    cleanup_temp_dir
     continue
   fi
+  chmod -R u+rwX "$temp_dir" 2>/dev/null || true
 
   # Choose the file that describes the album. Prefer one carrying an
   # album artist (the reliable identity for compilations and
@@ -281,7 +323,7 @@ for archive in *.[zZ][iI][pP] *.7[zZ] *.[rR][aA][rR]; do
 
   if [ -z "$first_audio" ]; then
     echo "   ⚠️  No supported audio files found in archive. Skipping."
-    rm -rf "$temp_dir"
+    cleanup_temp_dir
     continue
   fi
 
@@ -317,8 +359,8 @@ for archive in *.[zZ][iI][pP] *.7[zZ] *.[rR][aA][rR]; do
     folder_artist_raw="$raw_artist"
   fi
   primary_artist=$(folder_artist_name "$folder_artist_raw")
-  clean_artist=$(truncate_bytes "$(sanitize "$primary_artist")" 200)
-  clean_album=$(truncate_bytes "$(sanitize "$raw_album")" 200)
+  clean_artist=$(clean_component "$primary_artist" 200)
+  clean_album=$(clean_component "$raw_album" 200)
 
   if [ "$had_album_tags" = true ]; then
     echo "   ✅ Metadata Found: '$clean_artist' (Folder) / '$folder_artist_raw' (Tags) - '$clean_album'"
@@ -340,16 +382,17 @@ for archive in *.[zZ][iI][pP] *.7[zZ] *.[rR][aA][rR]; do
   mkdir -p "$target_dir"
 
   # --- PRESERVE NFO & COVER ---
-  nfo_source=$(find "$temp_dir" -type f -iname "*.nfo" -print -quit)
+  nfo_source=$(find "$temp_dir" -type f -iname "*.nfo" ! -name '._*' ! -path '*/__MACOSX/*' -print -quit)
   if [ -n "$nfo_source" ]; then
-    cp --no-preserve=mode "$nfo_source" "$target_dir/album.nfo"
+    cp -f --no-preserve=mode "$nfo_source" "$target_dir/album.nfo"
     echo "   📄 Preserved: album.nfo"
   fi
 
-  external_cover=$(find "$temp_dir" -type f \( -iname 'cover.jpg' -o -iname 'cover.jpeg' -o -iname 'cover.png' -o -iname 'folder.jpg' -o -iname 'folder.png' -o -iname 'front.jpg' -o -iname 'album.jpg' \) -print -quit)
+  external_cover=$(find "$temp_dir" -type f \( -iname 'cover.jpg' -o -iname 'cover.jpeg' -o -iname 'cover.png' -o -iname 'folder.jpg' -o -iname 'folder.png' -o -iname 'front.jpg' -o -iname 'album.jpg' \) ! -name '._*' ! -path '*/__MACOSX/*' -print -quit)
   if [ -n "$external_cover" ]; then
-    extension=$(printf '%s' "${external_cover##*.}" | tr '[:upper:]' '[:lower:]')
-    cp --no-preserve=mode "$external_cover" "$target_dir/cover.${extension}"
+    extension="${external_cover##*.}"
+    extension="${extension,,}"
+    cp -f --no-preserve=mode "$external_cover" "$target_dir/cover.${extension}"
     echo "   🖼️ Preserved: cover.${extension}"
   fi
   # ----------------------------
@@ -380,11 +423,11 @@ for archive in *.[zZ][iI][pP] *.7[zZ] *.[rR][aA][rR]; do
       scan_disc="$scan_tag_disc"
     fi
 
-    if [[ "$scan_disc" =~ ^[0-9]+$ ]] && [ "$((10#$scan_disc))" -gt 1 ]; then
+    if [[ "$scan_disc" =~ ^[0-9]{1,9}$ ]] && [ "$((10#$scan_disc))" -gt 1 ]; then
       album_multi_disc=true
       break
     fi
-    if [[ "$scan_total" =~ ^[0-9]+$ ]] && [ "$((10#$scan_total))" -gt 1 ]; then
+    if [[ "$scan_total" =~ ^[0-9]{1,9}$ ]] && [ "$((10#$scan_total))" -gt 1 ]; then
       album_multi_disc=true
       break
     fi
@@ -443,7 +486,7 @@ for archive in *.[zZ][iI][pP] *.7[zZ] *.[rR][aA][rR]; do
     # --- SANITY CHECK FOR SEQUENCE MISMATCH IN FLAT ARCHIVES ---
     if [ -n "$raw_track" ] && [ -n "$filename_track" ]; then
       clean_raw_track="${raw_track%%/*}"
-      if [[ "$clean_raw_track" =~ ^[0-9]+$ ]] && [[ "$filename_track" =~ ^[0-9]+$ ]]; then
+      if [[ "$clean_raw_track" =~ ^[0-9]{1,9}$ ]] && [[ "$filename_track" =~ ^[0-9]{1,9}$ ]]; then
         if [ $((10#$clean_raw_track)) -ne $((10#$filename_track)) ] && { [ -z "$raw_disc" ] || [ "$raw_disc" = "0" ]; }; then
           raw_track="$filename_track"
         fi
@@ -484,29 +527,32 @@ for archive in *.[zZ][iI][pP] *.7[zZ] *.[rR][aA][rR]; do
     # -------------------------------------
 
     clean_track="${raw_track%%/*}"
-    if [[ "$clean_track" =~ ^[0-9]+$ ]]; then
+    if [[ "$clean_track" =~ ^[0-9]{1,9}$ ]]; then
       printf -v clean_track "%02d" "$((10#$clean_track))"
+      safe_track="$clean_track"
+    else
+      safe_track=$(clean_component "$clean_track" 20)
     fi
 
     clean_disc="${raw_disc%%/*}"
-    if [[ "$clean_disc" =~ ([0-9]+) ]]; then
+    if [[ "$clean_disc" =~ ([0-9]{1,9}) ]]; then
       clean_disc=$((10#${BASH_REMATCH[1]}))
     else
       clean_disc=0
     fi
 
-    clean_title=$(truncate_bytes "$(sanitize "$raw_title")" 200)
+    clean_title=$(clean_component "$raw_title" 200)
 
     # Disc prefix only for genuinely multi-disc albums. legacy_name is
     # the name older versions of this script would have produced; it is
     # still checked on import so those files are recognized, not duped.
     legacy_name=""
     if [ -n "$clean_title" ]; then
-      if [ -n "$clean_track" ]; then
+      if [ -n "$safe_track" ]; then
         if [ "$album_multi_disc" = true ] && [[ "$clean_disc" =~ ^[0-9]+$ ]] && [ "$clean_disc" -gt 0 ]; then
-          opus_name="${clean_disc}-${clean_track} - ${clean_title}.opus"
+          opus_name="${clean_disc}-${safe_track} - ${clean_title}.opus"
         else
-          opus_name="${clean_track} - ${clean_title}.opus"
+          opus_name="${safe_track} - ${clean_title}.opus"
           if [[ "$clean_disc" =~ ^[0-9]+$ ]] && [ "$clean_disc" -gt 0 ]; then
             legacy_name="${clean_disc}-${opus_name}"
           fi
@@ -515,7 +561,7 @@ for archive in *.[zZ][iI][pP] *.7[zZ] *.[rR][aA][rR]; do
         opus_name="${clean_title}.opus"
       fi
     else
-      fallback_stem=$(truncate_bytes "$(sanitize "${audio_filename%.*}")" 240)
+      fallback_stem=$(clean_component "${audio_filename%.*}" 240)
       if [ -z "$fallback_stem" ]; then
         fallback_stem="untitled"
       fi
@@ -532,14 +578,6 @@ for archive in *.[zZ][iI][pP] *.7[zZ] *.[rR][aA][rR]; do
     fi
 
     dur_audio=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$audio_path" 2>/dev/null || true)
-
-    report_skip() {
-      if [ "$import_match" = "duration" ]; then
-        echo "   ⏭️  Skipping (already converted/imported / legacy): $(basename "$1")"
-      else
-        echo "   ⏭️  Skipping (already converted/imported): $(basename "$1")"
-      fi
-    }
 
     skip_file=false
     for cand in "${name_candidates[@]}"; do
@@ -577,29 +615,31 @@ for archive in *.[zZ][iI][pP] *.7[zZ] *.[rR][aA][rR]; do
 
     if [ "$skip_file" = true ]; then continue; fi
     tmp_path=$(mktemp "$target_dir/.zip2opus.XXXXXX.opus")
-    chmod 0644 "$tmp_path"
+    chmod 0644 "$tmp_path" 2>/dev/null || true
 
     # Handle the file copy or transcode branch depending on original format
     file_ext="${audio_filename##*.}"
-    file_ext_lc=$(printf '%s' "$file_ext" | tr '[:upper:]' '[:lower:]')
+    file_ext_lc="${file_ext,,}"
 
     if [ "$file_ext_lc" = "opus" ]; then
       # Copy file directly to avoid generational loss from re-encoding
-      if ! cp --no-preserve=mode "$audio_path" "$tmp_path"; then
+      if ! cp -f --no-preserve=mode "$audio_path" "$tmp_path" || [ ! -s "$tmp_path" ]; then
         echo "   ❌ Copy Failed: $audio_filename"
         rm -f "$tmp_path"
+        tmp_path=""
         continue
       fi
     else
-      # Transcode to high-quality VBR Opus
+      # Transcode to high-quality VBR Opus (-y required since mktemp pre-creates tmp_path)
       if ! ffmpeg \
-        -nostdin -hide_banner -loglevel error \
+        -nostdin -y -hide_banner -loglevel error \
         -i "$audio_path" \
         -c:a libopus -b:a 256k -vbr on -compression_level 10 \
         -vn -map_metadata 0 \
-        "$tmp_path"; then
+        "$tmp_path" || [ ! -s "$tmp_path" ]; then
         echo "   ❌ Encoding Failed: $audio_filename"
         rm -f "$tmp_path"
+        tmp_path=""
         continue
       fi
     fi
@@ -641,7 +681,7 @@ for archive in *.[zZ][iI][pP] *.7[zZ] *.[rR][aA][rR]; do
         if [ -s "$cover_temp" ]; then
           opustags --in-place --set-cover "$cover_temp" "$tmp_path" >/dev/null 2>&1 || true
           # Folder-based players need a cover file, not just embedded art
-          if [ ! -f "$target_dir/cover.jpg" ] && cp "$cover_temp" "$target_dir/cover.jpg"; then
+          if [ ! -f "$target_dir/cover.jpg" ] && cp -f --no-preserve=mode "$cover_temp" "$target_dir/cover.jpg"; then
             echo "   🖼️ Preserved: cover.jpg (from embedded art)"
           fi
         fi
@@ -653,17 +693,17 @@ for archive in *.[zZ][iI][pP] *.7[zZ] *.[rR][aA][rR]; do
     lrc_source="${audio_path%.*}.lrc"
     [ -f "$lrc_source" ] || lrc_source="${audio_path%.*}.LRC"
     if [ -f "$lrc_source" ]; then
-      cp --no-preserve=mode "$lrc_source" "$target_dir/$(basename "${final_path%.opus}").lrc"
+      cp -f --no-preserve=mode "$lrc_source" "$target_dir/$(basename "${final_path%.opus}").lrc"
     fi
 
+    chmod 0644 "$tmp_path" 2>/dev/null || true
     mv "$tmp_path" "$final_path"
     tmp_path=""
     echo "   ✅ Converted/Imported: $(basename "$final_path")"
 
   done < <(find_audio "$temp_dir" -print0 | LC_ALL=C sort -z)
 
-  rm -rf "$temp_dir"
-  temp_dir=""
+  cleanup_temp_dir
   echo "---------------------------------------------------"
 done
 
