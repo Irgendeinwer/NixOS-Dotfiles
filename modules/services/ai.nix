@@ -26,18 +26,18 @@ let
     supports_reasoning = true;
   };
 
-  # Current free-tier Gemini lineup:
-  # - gemini-4-hydrogen: primary reasoning & agentic model (20 RPD/key)
-  # - gemini-3.8-flash: overflow fallback if Hydrogen's daily cap is exhausted (20 RPD/key)
+  # Current free-tier Gemini lineup (quotas are per project, per model):
+  # - gemini-helium: primary fast reasoning/subagent model (check exact RPD in AI Studio)
+  # - gemini-4-hydrogen: overflow fallback if Helium's daily cap is exhausted (20 RPD/key)
   # - gemini-flash-lite: high-quota auxiliary model for compression/titles (500 RPD/key)
   models = [
     {
-      name = "gemini-4-hydrogen";
-      target = "gemini/gemini-4-hydrogen";
+      name = "gemini-helium";
+      target = "gemini/gemini-helium";
     }
     {
-      name = "gemini-3.8-flash";
-      target = "gemini/gemini-3.8-flash";
+      name = "gemini-4-hydrogen";
+      target = "gemini/gemini-4-hydrogen";
     }
     {
       name = "gemini-flash-lite";
@@ -150,7 +150,7 @@ in
           };
           model_list = modelList;
           litellm_settings = {
-            # Gemini 4 Hydrogen ignores/rejects unsupported OpenAI sampling params
+            # Newer Gemini models ignore/reject unsupported OpenAI sampling params
             # (such as frequency_penalty / presence_penalty); drop them cleanly.
             drop_params = true;
           };
@@ -161,10 +161,10 @@ in
             cooldown_time = 65;
             retry_after = 3;
             model_group_alias = {
-              "gemini-flash" = "gemini-4-hydrogen";
+              "gemini-flash" = "gemini-helium";
             };
             fallbacks = [
-              { "gemini-4-hydrogen" = [ "gemini-3.8-flash" ]; }
+              { "gemini-helium" = [ "gemini-4-hydrogen" ]; }
             ];
           };
         };

@@ -261,13 +261,13 @@ let
   desktopAiModels = lib.unique (map (m: m.model_name) desktopLitellm.model_list);
   desktopAiTargets = lib.unique (map (m: m.litellm_params.model) desktopLitellm.model_list);
   expectedAiModels = [
+    "gemini-helium"
     "gemini-4-hydrogen"
-    "gemini-3.8-flash"
     "gemini-flash-lite"
   ];
   expectedAiTargets = [
+    "gemini/gemini-helium"
     "gemini/gemini-4-hydrogen"
-    "gemini/gemini-3.8-flash"
     "gemini/gemini-3.5-flash-lite"
   ];
   hostHyprland =
@@ -290,7 +290,7 @@ assert desktopAiModels == expectedAiModels;
 assert desktopAiTargets == expectedAiTargets;
 assert desktopLitellm.general_settings.dangerously_permit_weak_or_unset_master_key;
 assert desktopLitellm.litellm_settings.drop_params;
-assert desktopLitellm.router_settings.model_group_alias."gemini-flash" == "gemini-4-hydrogen";
+assert desktopLitellm.router_settings.model_group_alias."gemini-flash" == "gemini-helium";
 assert validHibernateZero == 0 && !(isValid invalidHibernate) && !(isValid invalidGeminiCount);
 assert
   hypr.custom.desktop.enable
