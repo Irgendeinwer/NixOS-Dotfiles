@@ -174,33 +174,12 @@ let
       coreutils
       jq
     ];
-    text = ''
-      default_xdg_config=${lib.escapeShellArg config.xdg.configHome}
-      cfg_dir="''${XDG_CONFIG_HOME:-$default_xdg_config}/dankcal"
-      cfg_file="$cfg_dir/ui-settings.json"
-      install -d -m 0700 "$cfg_dir"
-
-      existing_tmp="$(mktemp "$cfg_dir/.ui-settings-existing.XXXXXX")"
-      tmp="$(mktemp "$cfg_dir/.ui-settings.json.XXXXXX")"
-      trap 'rm -f "$existing_tmp" "$tmp"' EXIT
-
-      if [ -f "$cfg_file" ] && [ ! -L "$cfg_file" ]; then
-        if ! jq -ce 'if type == "object" then . else {} end' "$cfg_file" > "$existing_tmp" 2>/dev/null; then
-          printf '{}\n' > "$existing_tmp"
-        fi
-      else
-        printf '{}\n' > "$existing_tmp"
-      fi
-
-      chmod 0600 "$tmp"
-      jq -n \
-        --slurpfile defaults ${lib.escapeShellArg "${dankcalDefaultsFile}"} \
-        --slurpfile existing "$existing_tmp" \
-        --slurpfile enforced ${lib.escapeShellArg "${dankcalEnforcedFile}"} \
-        '($defaults[0] * $existing[0] * $enforced[0])' > "$tmp"
-      [ ! -L "$cfg_file" ] || rm -f "$cfg_file"
-      mv -f "$tmp" "$cfg_file"
-    '';
+    runtimeEnv = {
+      DEFAULT_XDG_CONFIG = config.xdg.configHome;
+      DANKCAL_DEFAULTS_FILE = "${dankcalDefaultsFile}";
+      DANKCAL_ENFORCED_FILE = "${dankcalEnforcedFile}";
+    };
+    text = builtins.readFile ./scripts/dankcal-settings-sync.sh;
   };
 in
 {
