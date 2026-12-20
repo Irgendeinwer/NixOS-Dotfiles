@@ -34,45 +34,89 @@ let
   # Cover art, normalized to a square. The image widget scales art to
   # fill its square box, so wide art (video thumbnails) overflows the
   # media hub; center-crop to a square once per track instead.
-  fetchCover = mkHyprlockScript "hyprlock-cover" ./scripts/hyprlock-cover.sh (with pkgs; [ coreutils curl imagemagick playerctl python3 ]) ''
-    BLANK_PNG=${lib.escapeShellArg "${blankPng}"}
-  '';
+  fetchCover =
+    mkHyprlockScript "hyprlock-cover" ./scripts/hyprlock-cover.sh
+      (with pkgs; [
+        coreutils
+        curl
+        imagemagick
+        playerctl
+        python3
+      ])
+      ''
+        BLANK_PNG=${lib.escapeShellArg "${blankPng}"}
+      '';
 
   # Song Title
-  musicTitle = mkHyprlockScript "hyprlock-title" ./scripts/hyprlock-title.sh (with pkgs; [ gnused playerctl ]) "";
+  musicTitle = mkHyprlockScript "hyprlock-title" ./scripts/hyprlock-title.sh (with pkgs; [
+    gnused
+    playerctl
+  ]) "";
 
   # Artist & Album
-  musicSub = mkHyprlockScript "hyprlock-sub" ./scripts/hyprlock-sub.sh (with pkgs; [ gnused playerctl ]) "";
+  musicSub = mkHyprlockScript "hyprlock-sub" ./scripts/hyprlock-sub.sh (with pkgs; [
+    gnused
+    playerctl
+  ]) "";
 
   # Progress Bar & Time
-  musicStatus = mkHyprlockScript "hyprlock-status" ./scripts/hyprlock-status.sh (with pkgs; [ coreutils playerctl ]) "";
+  musicStatus = mkHyprlockScript "hyprlock-status" ./scripts/hyprlock-status.sh (with pkgs; [
+    coreutils
+    playerctl
+  ]) "";
 
   # Player & Audio Output Volume
-  musicExtra = mkHyprlockScript "hyprlock-musicextra" ./scripts/hyprlock-musicextra.sh (with pkgs; [ pamixer playerctl ]) "";
+  musicExtra = mkHyprlockScript "hyprlock-musicextra" ./scripts/hyprlock-musicextra.sh (with pkgs; [
+    pamixer
+    playerctl
+  ]) "";
 
   # CPU Temp & Load (<0.1ms via /sys & /proc)
-  cpuScript = mkHyprlockScript "hyprlock-cpu" ./scripts/hyprlock-cpu.sh (with pkgs; [ coreutils gawk ]) "";
+  cpuScript = mkHyprlockScript "hyprlock-cpu" ./scripts/hyprlock-cpu.sh (with pkgs; [
+    coreutils
+    gawk
+  ]) "";
 
   # Instant Memory (GiB & %)
-  memScript = mkHyprlockScript "hyprlock-mem" ./scripts/hyprlock-mem.sh (with pkgs; [ gawk procps ]) "";
+  memScript = mkHyprlockScript "hyprlock-mem" ./scripts/hyprlock-mem.sh (with pkgs; [
+    gawk
+    procps
+  ]) "";
 
   # Root Disk Usage
-  diskScript = mkHyprlockScript "hyprlock-disk" ./scripts/hyprlock-disk.sh (with pkgs; [ coreutils gawk ]) "";
+  diskScript = mkHyprlockScript "hyprlock-disk" ./scripts/hyprlock-disk.sh (with pkgs; [
+    coreutils
+    gawk
+  ]) "";
 
   # NixOS Gen & Uptime
-  nixUptimeScript = mkHyprlockScript "hyprlock-nixuptime" ./scripts/hyprlock-nixuptime.sh (with pkgs; [ coreutils gawk gnugrep ]) "";
+  nixUptimeScript = mkHyprlockScript "hyprlock-nixuptime" ./scripts/hyprlock-nixuptime.sh (
+    with pkgs; [
+      coreutils
+      gawk
+      gnugrep
+    ]) "";
 
   # Top-Left: Distro & Kernel
-  topLeftScript = mkHyprlockScript "hyprlock-topleft" ./scripts/hyprlock-topleft.sh (with pkgs; [ coreutils ]) "";
+  topLeftScript = mkHyprlockScript "hyprlock-topleft" ./scripts/hyprlock-topleft.sh (with pkgs; [
+    coreutils
+  ]) "";
 
   # Top-Right: Battery (if Laptop) or Hostname & Arch
-  topRightScript = mkHyprlockScript "hyprlock-topright" ./scripts/hyprlock-topright.sh (with pkgs; [ coreutils nettools ]) "";
+  topRightScript = mkHyprlockScript "hyprlock-topright" ./scripts/hyprlock-topright.sh (with pkgs; [
+    coreutils
+    nettools
+  ]) "";
 
   # Top-Center: Planner Agenda Pill (<0.5ms tmpfs read, updated by junix-plan-daemon)
-  topAgendaScript = mkHyprlockScript "hyprlock-agenda" ./scripts/hyprlock-agenda.sh (with pkgs; [ coreutils ]) "";
+  topAgendaScript = mkHyprlockScript "hyprlock-agenda" ./scripts/hyprlock-agenda.sh (with pkgs; [
+    coreutils
+  ]) "";
 
   # Instant Caps Lock status
-  capsLockScript = mkHyprlockScript "hyprlock-capslock" ./scripts/hyprlock-capslock.sh (with pkgs; [ gnugrep ]) "";
+  capsLockScript = mkHyprlockScript "hyprlock-capslock" ./scripts/hyprlock-capslock.sh (with pkgs; [
+    gnugrep
+  ]) "";
 in
 lib.mkIf hyprlandEnabled {
   programs.hyprlock = {
@@ -503,9 +547,15 @@ lib.mkIf hyprlandEnabled {
       PartOf = [ "graphical-session.target" ];
     };
     Service = {
-      ExecStart = mkHyprlockScript "hyprlock-cover-warm" ./scripts/hyprlock-cover-warm.sh (with pkgs; [ coreutils playerctl ]) ''
-        FETCH_COVER=${lib.escapeShellArg "${fetchCover}"}
-      '';
+      ExecStart =
+        mkHyprlockScript "hyprlock-cover-warm" ./scripts/hyprlock-cover-warm.sh
+          (with pkgs; [
+            coreutils
+            playerctl
+          ])
+          ''
+            FETCH_COVER=${lib.escapeShellArg "${fetchCover}"}
+          '';
       Restart = "on-failure";
       RestartSec = 5;
     };

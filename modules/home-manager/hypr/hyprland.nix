@@ -129,52 +129,51 @@ lib.mkIf hyprlandEnabled {
     configType = "lua";
     systemd.enable = true;
     systemd.variables = [ "--all" ];
-    extraConfig =
-      ''
-        local ctx = {
-          wl_paste = "${wlPaste}",
-          wl_copy = "${wlCopy}",
-          cliphist = "${cliphist}",
-          brightnessctl = "${brightnessctl}",
-          signal = "${signal}",
-          easyeffects = "${easyeffects}",
-          swayosd_client = "${swayosdClient}",
-          makoctl = "${makoctl}",
-          kitty = "${kitty}",
-          rofi = "${rofi}",
-          ${lib.optionalString plannerEnabled ''
-            plan_rofi_cmd = "${planBin} rofi",
-            plan_capture_cmd = "${planBin} rofi --capture",
-          ''}${lib.optionalString duxCalendarEnabled ''
-            dcal_toggle_cmd = "${dcalBin} toggle",
-          ''}
-          power_menu = "${powerMenu}",
-          window_switcher = "${windowSwitcher}",
-          hyprshot_cmd = "${hyprshot} -m region --freeze -o ${
-            builtins.replaceStrings [ "\\" "\"" ] [ "\\\\" "\\\"" ] (
-              lib.escapeShellArg config.programs.hyprshot.saveLocation
-            )
-          }",
-          time_pulse_cmd = ${timePulseCmd},
-          color_accent = "${hex p.accent}",
-          color_orange = "${hex p.orange}",
-          color_bg3 = "${hex p.bg3}",
-          color_bg_dim = "${hex p.bg_dim}",
-          messaging_enabled = ${lib.boolToString messagingEnabled},
-          sound_enabled = ${lib.boolToString soundEnabled},
-          layer_blur = ${lib.boolToString layerBlur},
-          apply_qt_env = function()
-            ${qtEnv}
-          end,
-          apply_monitors = function()
-            ${monitorConfig.layout}
-          end,
-          apply_hdr_toggle = function(mainMod)
-            ${monitorConfig.hdrToggle}
-          end,
-        }
+    extraConfig = ''
+      local ctx = {
+        wl_paste = "${wlPaste}",
+        wl_copy = "${wlCopy}",
+        cliphist = "${cliphist}",
+        brightnessctl = "${brightnessctl}",
+        signal = "${signal}",
+        easyeffects = "${easyeffects}",
+        swayosd_client = "${swayosdClient}",
+        makoctl = "${makoctl}",
+        kitty = "${kitty}",
+        rofi = "${rofi}",
+        ${lib.optionalString plannerEnabled ''
+          plan_rofi_cmd = "${planBin} rofi",
+          plan_capture_cmd = "${planBin} rofi --capture",
+        ''}${lib.optionalString duxCalendarEnabled ''
+          dcal_toggle_cmd = "${dcalBin} toggle",
+        ''}
+        power_menu = "${powerMenu}",
+        window_switcher = "${windowSwitcher}",
+        hyprshot_cmd = "${hyprshot} -m region --freeze -o ${
+          builtins.replaceStrings [ "\\" "\"" ] [ "\\\\" "\\\"" ] (
+            lib.escapeShellArg config.programs.hyprshot.saveLocation
+          )
+        }",
+        time_pulse_cmd = ${timePulseCmd},
+        color_accent = "${hex p.accent}",
+        color_orange = "${hex p.orange}",
+        color_bg3 = "${hex p.bg3}",
+        color_bg_dim = "${hex p.bg_dim}",
+        messaging_enabled = ${lib.boolToString messagingEnabled},
+        sound_enabled = ${lib.boolToString soundEnabled},
+        layer_blur = ${lib.boolToString layerBlur},
+        apply_qt_env = function()
+          ${qtEnv}
+        end,
+        apply_monitors = function()
+          ${monitorConfig.layout}
+        end,
+        apply_hdr_toggle = function(mainMod)
+          ${monitorConfig.hdrToggle}
+        end,
+      }
 
-      ''
-      + builtins.readFile ./hyprland.lua;
+    ''
+    + builtins.readFile ./hyprland.lua;
   };
 }

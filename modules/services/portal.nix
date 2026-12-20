@@ -242,15 +242,15 @@ let
   faviconSvg = renderSvgTemplate "portal-favicon.svg" ./portal/favicon.svg;
 
   iconSvgs = lib.genAttrs [
-      "music"
-      "sync"
-      "package"
-      "code"
-      "globe"
-      "tasks"
-      "calendar"
-      "chat"
-      "bot"
+    "music"
+    "sync"
+    "package"
+    "code"
+    "globe"
+    "tasks"
+    "calendar"
+    "chat"
+    "bot"
   ] (name: renderSvgTemplate "portal-icon-${name}.svg" (./portal/icons + "/${name}.svg"));
 
   styleTokens = ''

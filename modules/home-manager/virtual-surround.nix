@@ -14,8 +14,7 @@ in
 
   config = lib.mkIf cfg.enable {
     xdg.configFile."pipewire/pipewire.conf.d/99-hesuvi.conf".text =
-      builtins.replaceStrings [ "@hrirWav@" ] [ "${hrirWav}" ] (
-        builtins.readFile ./pipewire/99-hesuvi.conf
-      );
+      builtins.replaceStrings [ "@hrirWav@" ] [ "${hrirWav}" ]
+        (builtins.readFile ./pipewire/99-hesuvi.conf);
   };
 }
