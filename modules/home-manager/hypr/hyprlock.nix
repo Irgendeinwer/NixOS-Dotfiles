@@ -23,220 +23,56 @@ let
     echo -n 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=' | base64 -d > $out
   '';
 
+  mkHyprlockScript =
+    name: path: deps: extraEnv:
+    pkgs.writeShellScript name ''
+      export PATH=${lib.escapeShellArg (lib.makeBinPath deps)}:"$PATH"
+      ${extraEnv}
+      ${builtins.readFile path}
+    '';
+
   # Cover art, normalized to a square. The image widget scales art to
   # fill its square box, so wide art (video thumbnails) overflows the
   # media hub; center-crop to a square once per track instead.
-  fetchCover = pkgs.writeShellScript "hyprlock-cover" ''
-    ART=$(${pkgs.playerctl}/bin/playerctl metadata mpris:artUrl 2>/dev/null || true)
-    if [ -z "$ART" ]; then
-      echo "${blankPng}"
-      exit 0
-    fi
-
-    # Private per-user runtime dir rather than fixed names in shared /tmp
-    CACHE_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(${pkgs.coreutils}/bin/id -u)}"
-    OUT="$CACHE_DIR/hyprlock-art.png"
-    URL_CACHE="$CACHE_DIR/hyprlock-art.url"
-
-    if [ ! -f "$OUT" ] || [ "$(${pkgs.coreutils}/bin/cat "$URL_CACHE" 2>/dev/null)" != "$ART" ]; then
-      DL=""
-      TMP_OUT=""
-      TMP_URL=""
-      cleanup() {
-        ${pkgs.coreutils}/bin/rm -f "$DL" "$TMP_OUT" "$TMP_URL"
-      }
-      trap cleanup EXIT
-
-      SRC=""
-      case "$ART" in
-        http://*|https://*)
-          DL="$(${pkgs.coreutils}/bin/mktemp "$CACHE_DIR/hyprlock-art-dl.XXXXXX")"
-          if ${pkgs.curl}/bin/curl -fsL --max-time 2 "$ART" -o "$DL" 2>/dev/null; then
-            SRC="$DL"
-          fi
-          ;;
-        file://*)
-          SRC="$(${pkgs.python3}/bin/python3 -c 'import sys, urllib.parse; u = urllib.parse.urlparse(sys.argv[1]); print(urllib.parse.unquote(u.path) if u.scheme == "file" and u.netloc in ("", "localhost") else "")' "$ART" 2>/dev/null || true)"
-          ;;
-        /*)
-          SRC="$ART"
-          ;;
-        *)
-          SRC=""
-          ;;
-      esac
-      # 224px for the 112px widget, so it stays sharp scaled down
-      TMP_OUT="$(${pkgs.coreutils}/bin/mktemp "$CACHE_DIR/hyprlock-art.XXXXXX")"
-      if [ -n "$SRC" ] && [ -f "$SRC" ] && ${pkgs.imagemagick}/bin/magick "$SRC" -resize "224x224^" -gravity center -extent 224x224 "png:$TMP_OUT" 2>/dev/null; then
-        TMP_URL="$(${pkgs.coreutils}/bin/mktemp "$CACHE_DIR/hyprlock-art-url.XXXXXX")"
-        printf '%s\n' "$ART" > "$TMP_URL"
-        ${pkgs.coreutils}/bin/mv -f "$TMP_OUT" "$OUT"
-        ${pkgs.coreutils}/bin/mv -f "$TMP_URL" "$URL_CACHE"
-        TMP_OUT=""
-        TMP_URL=""
-      else
-        # Remove stale art, but do not cache failures so transient network errors retry.
-        ${pkgs.coreutils}/bin/rm -f "$OUT" "$URL_CACHE"
-      fi
-    fi
-
-    if [ -f "$OUT" ]; then
-      echo "$OUT"
-    else
-      echo "${blankPng}"
-    fi
+  fetchCover = mkHyprlockScript "hyprlock-cover" ./scripts/hyprlock-cover.sh (with pkgs; [ coreutils curl imagemagick playerctl python3 ]) ''
+    BLANK_PNG=${lib.escapeShellArg "${blankPng}"}
   '';
 
   # Song Title
-  musicTitle = pkgs.writeShellScript "hyprlock-title" ''
-    TITLE=$(${pkgs.playerctl}/bin/playerctl metadata --format '{{title}}' 2>/dev/null)
-    if [ -n "$TITLE" ]; then
-      [ ''${#TITLE} -gt 22 ] && TITLE="''${TITLE:0:20}…"
-      printf '%s\n' "$TITLE" | ${pkgs.gnused}/bin/sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'
-    else
-      echo "No media playing"
-    fi
-  '';
+  musicTitle = mkHyprlockScript "hyprlock-title" ./scripts/hyprlock-title.sh (with pkgs; [ gnused playerctl ]) "";
 
   # Artist & Album
-  musicSub = pkgs.writeShellScript "hyprlock-sub" ''
-    ARTIST=$(${pkgs.playerctl}/bin/playerctl metadata --format '{{artist}}' 2>/dev/null)
-    ALBUM=$(${pkgs.playerctl}/bin/playerctl metadata --format '{{album}}' 2>/dev/null)
-    if [ -n "$ARTIST" ] || [ -n "$ALBUM" ]; then
-      if [ -n "$ARTIST" ] && [ -n "$ALBUM" ]; then
-        TEXT="$ARTIST — $ALBUM"
-      elif [ -n "$ARTIST" ]; then
-        TEXT="$ARTIST"
-      else
-        TEXT="$ALBUM"
-      fi
-      [ ''${#TEXT} -gt 27 ] && TEXT="''${TEXT:0:25}…"
-      printf '%s\n' "$TEXT" | ${pkgs.gnused}/bin/sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'
-    else
-      echo "Playerctl idle"
-    fi
-  '';
+  musicSub = mkHyprlockScript "hyprlock-sub" ./scripts/hyprlock-sub.sh (with pkgs; [ gnused playerctl ]) "";
 
   # Progress Bar & Time
-  musicStatus = pkgs.writeShellScript "hyprlock-status" ''
-    STATUS=$(${pkgs.playerctl}/bin/playerctl status 2>/dev/null)
-    if [ "$STATUS" = "Playing" ]; then ICON="󰐊"; elif [ "$STATUS" = "Paused" ]; then ICON="󰏤"; else ICON="󰓛"; fi
-
-    POS_STR=$(${pkgs.playerctl}/bin/playerctl metadata --format '{{duration(position)}} / {{duration(mpris:length)}}' 2>/dev/null || true)
-    POS_US=$(${pkgs.playerctl}/bin/playerctl metadata --format '{{position}}' 2>/dev/null || echo 0)
-    LEN_US=$(${pkgs.playerctl}/bin/playerctl metadata --format '{{mpris:length}}' 2>/dev/null || echo 0)
-
-    if [ -n "$POS_STR" ] && [ "$LEN_US" -gt 0 ] 2>/dev/null; then
-      PCT=$(( POS_US * 100 / LEN_US ))
-      [ "$PCT" -lt 0 ] && PCT=0
-      [ "$PCT" -gt 100 ] && PCT=100
-      BAR_LEN=8
-      FILLED=$(( PCT * BAR_LEN / 100 ))
-      UNFILLED=$(( BAR_LEN - FILLED ))
-      [ "$FILLED" -gt 0 ] && BF=$(printf '━%.0s' $(seq 1 $FILLED)) || BF=""
-      [ "$UNFILLED" -gt 0 ] && BU=$(printf '─%.0s' $(seq 1 $UNFILLED)) || BU=""
-      BAR="''${BF}●''${BU}"
-      echo "$ICON  $POS_STR  $BAR"
-    elif [ -n "$POS_STR" ]; then
-      echo "$ICON  $POS_STR"
-    else
-      echo "$ICON  Idle"
-    fi
-  '';
+  musicStatus = mkHyprlockScript "hyprlock-status" ./scripts/hyprlock-status.sh (with pkgs; [ coreutils playerctl ]) "";
 
   # Player & Audio Output Volume
-  musicExtra = pkgs.writeShellScript "hyprlock-musicextra" ''
-    if [ "$(${pkgs.pamixer}/bin/pamixer --get-mute 2>/dev/null)" = "true" ]; then
-      VOL="󰝟 Muted"
-    else
-      V=$(${pkgs.pamixer}/bin/pamixer --get-volume 2>/dev/null || echo 0)
-      VOL="󰕾 ''${V}%"
-    fi
-    PLAYER=$(${pkgs.playerctl}/bin/playerctl metadata --format '{{playerName}}' 2>/dev/null)
-    PLAYER=''${PLAYER:-"Media"}
-    echo "$PLAYER  •  $VOL"
-  '';
+  musicExtra = mkHyprlockScript "hyprlock-musicextra" ./scripts/hyprlock-musicextra.sh (with pkgs; [ pamixer playerctl ]) "";
 
   # CPU Temp & Load (<0.1ms via /sys & /proc)
-  cpuScript = pkgs.writeShellScript "hyprlock-cpu" ''
-    LOAD=$(${pkgs.gawk}/bin/awk '{printf "%.2f", $1}' /proc/loadavg)
-    TEMP=""
-    for t in /sys/class/thermal/thermal_zone*/temp; do
-      if [ -f "$t" ]; then
-        V=$(${pkgs.coreutils}/bin/cat "$t" 2>/dev/null || echo 0)
-        if [ "$V" -gt 10000 ] 2>/dev/null; then
-          TEMP="$(( V / 1000 ))°C"
-          break
-        fi
-      fi
-    done
-    if [ -n "$TEMP" ]; then
-      echo "󰻠  CPU $TEMP  •  Load $LOAD"
-    else
-      echo "󰻠  CPU Load $LOAD"
-    fi
-  '';
+  cpuScript = mkHyprlockScript "hyprlock-cpu" ./scripts/hyprlock-cpu.sh (with pkgs; [ coreutils gawk ]) "";
 
   # Instant Memory (GiB & %)
-  memScript = pkgs.writeShellScript "hyprlock-mem" ''
-    ${pkgs.procps}/bin/free -b | ${pkgs.gawk}/bin/awk '/^Mem:/ {
-      used = $3 / 1024 / 1024 / 1024;
-      total = $2 / 1024 / 1024 / 1024;
-      pct = ($3 / $2) * 100;
-      printf "󰍛  %.1f / %.1f GiB (%.0f%%)\n", used, total, pct;
-    }'
-  '';
+  memScript = mkHyprlockScript "hyprlock-mem" ./scripts/hyprlock-mem.sh (with pkgs; [ gawk procps ]) "";
 
   # Root Disk Usage
-  diskScript = pkgs.writeShellScript "hyprlock-disk" ''
-    ${pkgs.coreutils}/bin/df -h / | ${pkgs.gawk}/bin/awk 'NR==2 {printf "󰋊  / : %s / %s (%s)\n", $3, $2, $5}'
-  '';
+  diskScript = mkHyprlockScript "hyprlock-disk" ./scripts/hyprlock-disk.sh (with pkgs; [ coreutils gawk ]) "";
 
   # NixOS Gen & Uptime
-  nixUptimeScript = pkgs.writeShellScript "hyprlock-nixuptime" ''
-    GEN=$(${pkgs.coreutils}/bin/readlink /nix/var/nix/profiles/system 2>/dev/null | ${pkgs.gnugrep}/bin/grep -oE '[0-9]+' | ${pkgs.coreutils}/bin/tail -n 1)
-    GEN=''${GEN:-"Flake"}
-    UPTIME=$(${pkgs.gawk}/bin/awk '{printf "%dh %dm", $1/3600, ($1%3600)/60}' /proc/uptime)
-    echo "󱄅  Gen #$GEN  •  󰅐  $UPTIME"
-  '';
+  nixUptimeScript = mkHyprlockScript "hyprlock-nixuptime" ./scripts/hyprlock-nixuptime.sh (with pkgs; [ coreutils gawk gnugrep ]) "";
 
   # Top-Left: Distro & Kernel
-  topLeftScript = pkgs.writeShellScript "hyprlock-topleft" ''
-    KERNEL=$(${pkgs.coreutils}/bin/uname -r | ${pkgs.coreutils}/bin/cut -d'-' -f1)
-    echo "󱄅  NixOS  •  Linux $KERNEL"
-  '';
+  topLeftScript = mkHyprlockScript "hyprlock-topleft" ./scripts/hyprlock-topleft.sh (with pkgs; [ coreutils ]) "";
 
   # Top-Right: Battery (if Laptop) or Hostname & Arch
-  topRightScript = pkgs.writeShellScript "hyprlock-topright" ''
-    BAT=$(${pkgs.coreutils}/bin/cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | ${pkgs.coreutils}/bin/head -n 1)
-    STATUS=$(${pkgs.coreutils}/bin/cat /sys/class/power_supply/BAT*/status 2>/dev/null | ${pkgs.coreutils}/bin/head -n 1)
-    if [ -n "$BAT" ]; then
-      [ "$STATUS" = "Charging" ] && ICON="󰂄" || ICON="󰁹"
-      echo "$ICON  $BAT% ($STATUS)"
-    else
-      echo "󰌢  $(${pkgs.nettools}/bin/hostname 2>/dev/null || ${pkgs.coreutils}/bin/cat /etc/hostname 2>/dev/null || ${pkgs.coreutils}/bin/uname -n)  •  x86_64"
-    fi
-  '';
+  topRightScript = mkHyprlockScript "hyprlock-topright" ./scripts/hyprlock-topright.sh (with pkgs; [ coreutils nettools ]) "";
 
   # Top-Center: Planner Agenda Pill (<0.5ms tmpfs read, updated by junix-plan-daemon)
-  topAgendaScript = pkgs.writeShellScript "hyprlock-agenda" ''
-    CACHE_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(${pkgs.coreutils}/bin/id -u)}"
-    STATUS_FILE="$CACHE_DIR/junix-plan-lock.txt"
-    if [ -s "$STATUS_FILE" ]; then
-      ${pkgs.coreutils}/bin/head -n 1 "$STATUS_FILE"
-    else
-      echo "󰄬  Clear schedule"
-    fi
-  '';
+  topAgendaScript = mkHyprlockScript "hyprlock-agenda" ./scripts/hyprlock-agenda.sh (with pkgs; [ coreutils ]) "";
 
   # Instant Caps Lock status
-  capsLockScript = pkgs.writeShellScript "hyprlock-capslock" ''
-    if ${pkgs.gnugrep}/bin/grep -q 1 /sys/class/leds/*capslock*/brightness 2>/dev/null; then
-      echo "󰌾  CAPS LOCK ACTIVE"
-    else
-      echo ""
-    fi
-  '';
+  capsLockScript = mkHyprlockScript "hyprlock-capslock" ./scripts/hyprlock-capslock.sh (with pkgs; [ gnugrep ]) "";
 in
 lib.mkIf hyprlandEnabled {
   programs.hyprlock = {
@@ -667,13 +503,8 @@ lib.mkIf hyprlandEnabled {
       PartOf = [ "graphical-session.target" ];
     };
     Service = {
-      ExecStart = pkgs.writeShellScript "hyprlock-cover-warm" ''
-        while true; do
-          ${pkgs.playerctl}/bin/playerctl --follow metadata mpris:artUrl 2>/dev/null | while IFS= read -r _; do
-            ${fetchCover} >/dev/null 2>&1 || true
-          done
-          ${pkgs.coreutils}/bin/sleep 2
-        done
+      ExecStart = mkHyprlockScript "hyprlock-cover-warm" ./scripts/hyprlock-cover-warm.sh (with pkgs; [ coreutils playerctl ]) ''
+        FETCH_COVER=${lib.escapeShellArg "${fetchCover}"}
       '';
       Restart = "on-failure";
       RestartSec = 5;
