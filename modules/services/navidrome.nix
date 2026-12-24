@@ -89,6 +89,8 @@ in
         Port = cfg.port;
         MusicFolder = cfg.musicFolder;
         Scanner.PurgeMissing = lib.mkDefault "always";
+        # Keep idle web/Feishin sessions valid across multi-week gaps (30 days).
+        SessionTimeout = lib.mkDefault "720h";
       };
     };
 
