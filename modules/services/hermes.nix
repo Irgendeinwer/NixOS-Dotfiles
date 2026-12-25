@@ -401,12 +401,7 @@ in
           title = lib.mkDefault "Hermes Agent";
           description = lib.mkDefault (
             "Autonomous ${if cfg.matrix.enable then "Matrix " else ""}agent "
-            + (
-              if cfg.ssh.enable then
-                "executing in Ubuntu 26.04 sandbox"
-              else
-                "running locally on host"
-            )
+            + (if cfg.ssh.enable then "executing in Ubuntu 26.04 sandbox" else "running locally on host")
           );
           category = lib.mkDefault "Productivity";
           badge = lib.mkDefault (

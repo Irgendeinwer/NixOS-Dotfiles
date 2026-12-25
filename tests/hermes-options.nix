@@ -280,9 +280,7 @@ assert serverHost.services.searx.enable;
 assert serverHost.services.hermes-agent.enable;
 assert (
   let
-    litellmModels = lib.unique (
-      map (m: m.model_name) serverHost.services.litellm.settings.model_list
-    );
+    litellmModels = lib.unique (map (m: m.model_name) serverHost.services.litellm.settings.model_list);
     hermesLlm = serverHost.custom.services.hermes.llm;
   in
   builtins.elem hermesLlm.primaryModel litellmModels

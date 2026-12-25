@@ -737,12 +737,9 @@ in
               litellmSettings = (config.services.litellm or { }).settings or { };
               fallbacks = litellmSettings.router_settings.fallbacks or [ ];
               modelNames = lib.unique (
-                lib.filter builtins.isString (
-                  map (m: m.model_name or null) (litellmSettings.model_list or [ ])
-                )
+                lib.filter builtins.isString (map (m: m.model_name or null) (litellmSettings.model_list or [ ]))
               );
-              fallbackText =
-                if modelNames != [ ] then lib.concatStringsSep ", " modelNames else "AI model";
+              fallbackText = if modelNames != [ ] then lib.concatStringsSep ", " modelNames else "AI model";
               modelSummary =
                 if fallbacks != [ ] then
                   let
@@ -754,10 +751,7 @@ in
                       primary = builtins.head names;
                       targets = lib.filter builtins.isString (lib.toList (entry.${primary} or [ ]));
                     in
-                    if targets != [ ] then
-                      "${primary} (${lib.concatStringsSep ", " targets} fallback)"
-                    else
-                      primary
+                    if targets != [ ] then "${primary} (${lib.concatStringsSep ", " targets} fallback)" else primary
                   else
                     fallbackText
                 else
