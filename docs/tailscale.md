@@ -1,7 +1,7 @@
 # Private access to junixsrv
 
 `junixsrv` and `junixbook` run Tailscale via `custom.services.tailscale`;
-`junixos` stays off the tailnet. Approved clients can reach `junixsrv` without
+`junixos` and `portals` stay off the tailnet. Approved clients can reach `junixsrv` without
 a WAN port forward, both from outside the LAN and when connected to the same
 LAN as the server.
 
@@ -81,7 +81,6 @@ into your tailnet policy and remove or narrow any default allow-all rule
         "tcp:80",
         "tcp:443",
         "tcp:5000",
-        "tcp:4533",
         "tcp:22000",
         "udp:22000"
       ]
@@ -93,8 +92,9 @@ into your tailnet policy and remove or narrow any default allow-all rule
 - `icmp:*`: IP-layer ping and Path MTU Discovery diagnostics.
 - `tcp:22`, `tcp:80`, `tcp:443`, `tcp:5000`: OpenSSH, HTTPS overview portal
   (plus `:80` redirect), and Harmonia binary cache.
-- `tcp:4533`, `tcp:22000`, `udp:22000`: Navidrome and Syncthing (TCP + QUIC)
-  on `junixsrv`.
+- `tcp:22000`, `udp:22000`: Syncthing (TCP + QUIC) on `junixsrv`. Navidrome,
+  Vikunja, Radicale, and Matrix are served over HTTPS on `tcp:443` via the
+  portal reverse proxy.
 
 Apply `tag:junixsrv` only to `junixsrv` and `tag:junixsrv-client` only to
 approved clients (`junixbook`). Tagging an existing device changes its ACL
@@ -127,7 +127,13 @@ and the trusted `nixbuilder` daemon account on `junixsrv`.
    custom.services.tailscale = {
      enable = true;
      mtu = 1180;
-     peers."junixsrv.internal" = "100.110.103.47";
+     peers = {
+       "junixsrv.internal" = "100.110.103.47";
+       "music.junixsrv.internal" = "100.110.103.47";
+       "tasks.junixsrv.internal" = "100.110.103.47";
+       "cal.junixsrv.internal" = "100.110.103.47";
+       "matrix.junixsrv.internal" = "100.110.103.47";
+     };
    };
 
    custom.system.remoteBuilder = {
@@ -204,13 +210,13 @@ sudo nix build .#nixosConfigurations.junixbook.config.system.build.toplevel \
      Tailscale when remote, without public relays. The web GUI stays local
      (`127.0.0.1:8384`); forward it on demand with
      `ssh -L 8384:127.0.0.1:8384 irgendeinwer@junixsrv.internal`.
-- **Navidrome (`tcp:4533`):** `junixsrv` serves `/home/irgendeinwer/music` via
-  `custom.services.navidrome` while `junixos` keeps Jellyfin for movies. Open
-  `http://junixsrv.local:4533` once on the LAN to create the Navidrome admin
-  account, then point Feishin to `http://junixsrv.local:4533` on `junixos` and
-  `http://junixsrv.internal:4533` (or `junixsrv`'s Tailscale IP) on `junixbook`
-  so the laptop uses direct LAN WireGuard at home and roams seamlessly away
-  from home.
+- **Navidrome (`https://music.junixsrv.internal`, `127.0.0.1:4533`):** `junixsrv`
+  serves `/home/irgendeinwer/music` on loopback behind the portal HTTPS proxy
+  while `junixos` keeps Jellyfin for movies. Open
+  `https://music.junixsrv.internal` once to create the Navidrome admin account,
+  then point Feishin to `https://music.junixsrv.internal` on both `junixos` and
+  `junixbook` (and `https://100.110.103.47/music` for mobile Subsonic clients
+  over Tailscale `:443`).
 
 ## Verify on the same LAN and from outside
 
@@ -234,7 +240,8 @@ sudo nix build .#nixosConfigurations.junixbook.config.system.build.toplevel \
    ping -c 3 -M do -s 1152 "$server_ts"
    ssh "irgendeinwer@$server_ts"
    curl --fail "http://$server_ts:5000/nix-cache-info"
-   curl --fail -I "http://$server_ts:4533/app/"
+   curl --fail -I "https://music.junixsrv.internal/app/"
+   curl --fail -I "https://$server_ts/app/"
    curl --fail -I "https://$server_ts/"
    ```
    The first reply may use `via DERP(...)` before NAT traversal establishes a
