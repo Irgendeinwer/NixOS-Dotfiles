@@ -734,10 +734,38 @@ in
               aiCfg = config.custom.services.ai or { };
               litellmCfg = aiCfg.litellm or { };
               pStr = toString (litellmCfg.port or 4000);
+              litellmSettings = (config.services.litellm or { }).settings or { };
+              fallbacks = litellmSettings.router_settings.fallbacks or [ ];
+              modelNames = lib.unique (
+                lib.filter builtins.isString (
+                  map (m: m.model_name or null) (litellmSettings.model_list or [ ])
+                )
+              );
+              fallbackText =
+                if modelNames != [ ] then lib.concatStringsSep ", " modelNames else "AI model";
+              modelSummary =
+                if fallbacks != [ ] then
+                  let
+                    entry = builtins.head fallbacks;
+                    names = if builtins.isAttrs entry then builtins.attrNames entry else [ ];
+                  in
+                  if names != [ ] then
+                    let
+                      primary = builtins.head names;
+                      targets = lib.filter builtins.isString (lib.toList (entry.${primary} or [ ]));
+                    in
+                    if targets != [ ] then
+                      "${primary} (${lib.concatStringsSep ", " targets} fallback)"
+                    else
+                      primary
+                  else
+                    fallbackText
+                else
+                  fallbackText;
             in
             lib.mkIf (litellmCfg.enable or false) {
               title = lib.mkDefault "LiteLLM Gateway";
-              description = lib.mkDefault "Rotated Gemini 4 Hydrogen proxy bound to loopback";
+              description = lib.mkDefault "Rotated ${modelSummary} proxy bound to loopback";
               category = lib.mkDefault "Infrastructure";
               badge = lib.mkDefault "127.0.0.1:${pStr}";
               icon = lib.mkDefault "code";

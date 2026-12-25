@@ -314,6 +314,9 @@ assert !(builtins.elem pkgs.playwright-mcp serverHost.environment.systemPackages
 assert !(builtins.elem 4000 serverHost.networking.firewall.allowedTCPPorts);
 assert serverHost.custom.services.portal.services.litellm.port == null;
 assert serverHost.custom.services.portal.services.litellm.location == null;
+assert
+  serverHost.custom.services.portal.services.litellm.description
+  == "Rotated gemini-helium (gemini-4-hydrogen fallback) proxy bound to loopback";
 pkgs.runCommand "portal-host-options" { nativeBuildInputs = [ pkgs.jq ]; } ''
   test "$(jq -r '.services[] | select(.id == "project-raw-uri") | .scheme' ${httpVhost.root}/portal-config.json)" = "http"
   test -f ${serverVhost.root}/index.html

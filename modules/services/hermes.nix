@@ -399,9 +399,21 @@ in
 
         hermes = lib.mkIf (portalEnabled && cfg.enable) {
           title = lib.mkDefault "Hermes Agent";
-          description = lib.mkDefault "Autonomous Matrix agent executing in Ubuntu 26.04 sandbox";
+          description = lib.mkDefault (
+            "Autonomous ${if cfg.matrix.enable then "Matrix " else ""}agent "
+            + (
+              if cfg.ssh.enable then
+                "executing in Ubuntu 26.04 sandbox"
+              else
+                "running locally on host"
+            )
+          );
           category = lib.mkDefault "Productivity";
-          badge = lib.mkDefault (if cfg.ssh.enable then "Matrix · SSH" else "Matrix · Local");
+          badge = lib.mkDefault (
+            (if cfg.matrix.enable then "Matrix" else "Gateway")
+            + " · "
+            + (if cfg.ssh.enable then "SSH" else "Local")
+          );
           icon = lib.mkDefault "bot";
           systemdUnit = lib.mkDefault "hermes-agent.service";
           hintCommand = lib.mkDefault "ssh ${primaryUser}@{host} journalctl -u hermes-agent -n 50";

@@ -25,14 +25,16 @@ Debian 12 host.
   Connects over loopback (`http://127.0.0.1:6167`) as `@hermes:junixsrv.internal`
   and responds exclusively to `MATRIX_ALLOWED_USERS=@irgendeinwer:junixsrv.internal`.
 - **Quota-aware LiteLLM routing (`http://127.0.0.1:4000/v1`):**
-  - **Primary agent turns:** `gemini-4-hydrogen` (`x-litellm-session-id` sticky
-    prompt-cache affinity across the 10 pooled Google AI Studio keys = 200 RPD).
-  - **Overflow fallback:** `gemini-3.8-flash` (200 RPD) when primary RPD is
-    exhausted.
+  - **Primary agent turns:** `gemini-helium` (`x-litellm-session-id` sticky
+    prompt-cache affinity across the 10 pooled Google AI Studio keys; also
+    aliased as `gemini-flash`; check exact per-project RPD in AI Studio).
+  - **Overflow fallback:** `gemini-4-hydrogen` (20 RPD/key = 200 RPD across
+    10 keys) when primary RPD is exhausted.
   - **All 14 `auxiliary.*` tasks** (`compression`, `title_generation`,
     `approval`, `curator`, `background_review`, `vision`, `mcp`, etc.): pinned to
-    `gemini-flash-lite` (5,000 RPD) so background housekeeping never burns
-    primary reasoning quota.
+    `gemini-flash-lite` (`gemini-3.5-flash-lite`, 500 RPD/key = 5,000 RPD
+    across 10 keys) so background housekeeping never burns primary reasoning
+    quota.
 - **Unlimited private search + clean page extraction:**
   - `web_search` → local loopback **SearXNG** JSON engine (`127.0.0.1:8888`,
     unlimited queries, zero external search API keys).

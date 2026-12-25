@@ -93,7 +93,8 @@
 
   function detectNetworkLabel(hostname) {
     if (hostname.endsWith(".local")) return "LAN mDNS";
-    if (hostname.endsWith(".internal") || TAILSCALE_IP_RE.test(hostname)) return "Tailscale";
+    if (TAILSCALE_IP_RE.test(hostname)) return "Tailscale";
+    if (hostname.endsWith(".internal")) return "Internal";
     if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1") return "Loopback";
     return "Direct";
   }
