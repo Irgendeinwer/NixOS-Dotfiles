@@ -25,7 +25,7 @@ barless Hyprland desktop.
   Dux reminders are disabled in `~/.config/dankcal/ui-settings.json` and
   guarded in Mako (`[app-name="Dux Calendar"] invisible=1`) so
   `junix-plan-daemon` remains the single source of Mako alerts.
-- **Offline-first Day Engine (`pkgs/scripts/plan.py`):**
+- **Offline-first Day Engine (`pkgs/scripts/plan/`):**
   Stores tasks, steps, appointments, focus state, and an idempotent write-back
   queue (`dirty_op`) in `~/.local/share/junix-plan/state.db` (SQLite WAL). Every
   action on `junixos` or `junixbook` works in `<15ms` offline (for example on a

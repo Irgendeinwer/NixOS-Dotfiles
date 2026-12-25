@@ -17,18 +17,21 @@ Root CA (`assets/junix-ca.pem`) and a single private flake input
   `https://matrix.junixsrv.internal`). Direct-port infrastructure cards
   (`harmonia` on `:5000`) resolve against `window.location.hostname`.
 - **Unified LAN + Tailscale hostname aliases:**
-  `junixos` maps `junixsrv.internal` and `*.junixsrv.internal` to `junixsrv`'s
-  discovered LAN IPv4 address via `custom.system.remoteBuilder.extraHostAliases`
-  (`remote-builder-mdns.py`), while `junixbook` maps the exact same hostnames
-  to `100.110.103.47` via `custom.services.tailscale.peers`. Both machines use
-  identical `https://*.junixsrv.internal` URLs seamlessly.
+  `junixos` and `portals` map `junixsrv.internal` and `*.junixsrv.internal` to
+  `junixsrv`'s discovered LAN IPv4 address via
+  `custom.system.remoteBuilder.extraHostAliases` (`remote-builder-mdns.py`),
+  while `junixbook` maps the exact same hostnames to `100.110.103.47` via
+  `custom.services.tailscale.peers`. All three machines use identical
+  `https://*.junixsrv.internal` URLs seamlessly.
 - **Mobile raw-IP HTTPS paths (`MobileF6`):**
   Because Android lacks per-app `/etc/hosts` without MagicDNS, the default
   `https://100.110.103.47` virtual host also proxies `/app/` + `/music/rest/` +
   `/music/share/` to Navidrome (web player at `https://100.110.103.47/app/`,
-  Symfonium/Tempo server URL `https://100.110.103.47/music`), `/cal/`
-  (`X-Script-Name: /cal`) to Radicale (web UI at `https://100.110.103.47/cal/.web/`,
-  DAVx5 base URL `https://100.110.103.47/cal/`), and `/chat/` + `/_matrix/` +
+  Symfonium/Tempo server URL `https://100.110.103.47/music`), `/dav/` (with
+  exact `/dav` and `/dav/` redirecting to `/dav/projects/`) to Vikunja CalDAV
+  `VTODO` for DAVx5 + Tasks.org, `/cal/` (`X-Script-Name: /cal`) to Radicale
+  (web UI at `https://100.110.103.47/cal/.web/`, DAVx5 base URL
+  `https://100.110.103.47/cal/`), and `/chat/` + `/_matrix/` +
   `/.well-known/matrix/client` to Cinny & Continuwuity (Cinny PWA at
   `https://100.110.103.47/chat/`, Element homeserver URL `https://100.110.103.47`).
   When opened via an IP literal, portal cards adaptively link to these `:443`
@@ -50,9 +53,10 @@ Root CA (`assets/junix-ca.pem`) and a single private flake input
 
 ### Public CLI scripts (`pkgs/scripts/`)
 
-Drop `<name>.sh` or `<name>.py` into `pkgs/scripts/` and add an entry in
-`pkgs/scripts/default.nix` using `mkShellScript` (ShellCheck) or
-`mkPythonScript` (Ruff + bytecode check, `pythonPackages`, `runtimeInputs`).
+Drop `<name>.sh`, `<name>.py`, or a Python package directory `<name>/` into
+`pkgs/scripts/` and add an entry in `pkgs/scripts/default.nix` using
+`mkShellScript` (ShellCheck) or `mkPythonScript` (Ruff + bytecode check,
+`isPackage = true` for packages, `pythonPackages`, `runtimeInputs`).
 Every entry is exposed automatically as `pkgs.custom.<name>`,
 `nix run .#<name>`, and checked by `checks.x86_64-linux.custom-scripts`.
 

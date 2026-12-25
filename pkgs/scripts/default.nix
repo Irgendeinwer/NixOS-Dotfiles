@@ -1,6 +1,6 @@
 # Standalone user CLI tools, exposed via `pkgs.custom.*` and `flake.packages`.
-# Add a new public script by placing `<name>.sh` or `<name>.py` in this
-# directory and registering an entry below.
+# Add a new public script by placing `<name>.sh`, `<name>.py`, or a Python
+# package directory `<name>/` in this directory and registering an entry below.
 {
   lib ? pkgs.lib,
   pkgs,

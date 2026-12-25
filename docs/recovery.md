@@ -43,8 +43,9 @@ Not covered:
   sops secrets and the user SSH key re-materialize from `secrets/` after
   rekeying. Install and disk recovery steps are in [portals](portals.md).
 - Service state under `/var/lib` (Immich and Jellyfin databases on `junixos`,
-  and Navidrome's `/var/lib/navidrome` database on `junixsrv`). The underlying
-  media files on `junixos` are covered, the databases are not.
+  and `navidrome`, `continuwuity`, `vikunja`, `radicale`, `hermes`, `searx`,
+  `harmonia`, and `tailscale` state on `junixsrv`). The underlying media files
+  on `junixos` are covered, the service databases and keys are not.
 - The Nix store and everything else reproducible from this flake.
 
 ## Reinstalling junixbook
@@ -53,7 +54,7 @@ The target layout (LUKS, btrfs, same subvolumes as junixos) is prepared
 in `hosts/junixbook/disk-config.nix`.
 
 1. Boot the NixOS installer and clone this repo. Evaluating the flake
-   needs SSH access to the private wallpaper input, so have the user
+   needs SSH access to the private `wallpaper` and `nix-private` inputs, so have the user
    SSH key available (or a checkout copied from another machine). The
    laptop's Zen module adopts an existing profile and refuses to create it.
    Restore the verified `~/.zen` backup into the new user's home before Home
@@ -116,8 +117,8 @@ host key + `nixos-anywhere --extra-files`, read-only deploy keys in
    `secrets/ai\.yaml$`, and add a `secrets/junixsrv\.yaml$` rule **above** the
    catch-all `secrets/[^/]+\.yaml$` rule), run `sops updatekeys secrets/common.yaml`,
    `sops updatekeys secrets/ai.yaml`, **and** `sops updatekeys secrets/junixsrv.yaml`,
-   then provision the three repository-scoped GitHub deploy keys and the portal
-   TLS pair in `secrets/junixsrv.yaml`
+   then provision the three repository-scoped GitHub deploy keys, the portal
+   TLS pair, and service credentials in `secrets/junixsrv.yaml`
    (GitHub forbids reusing one deploy key across two repositories):
    - `nix_nightly_ssh_key`: read/write deploy key on `Irgendeinwer/NixOS-Dotfiles`
    - `wallpaper_deploy_key`: read-only deploy key on `Irgendeinwer/wallpaper`

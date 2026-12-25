@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline and loopback HTTP integration tests for pkgs/scripts/plan.py."""
+"""Offline and loopback HTTP integration tests for pkgs/scripts/plan/."""
 
 from __future__ import annotations
 

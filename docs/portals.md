@@ -15,8 +15,8 @@ in System Settings survive rebuilds. Zen Browser is not managed by Nix here.
 On any machine with `nix` (e.g. `junixos` or the installer):
 
 ```bash
-# Pick the real disk from `ls -l /dev/disk/by-id/` in the installer and replace
-# `/dev/disk/by-id/nvme-CHANGE-ME` in hosts/portals/disk-config.nix.
+# If reinstalling onto a different disk, pick the real device from
+# `ls -l /dev/disk/by-id/` and update `device` in hosts/portals/disk-config.nix.
 
 # Pre-generate an ed25519 host key so sops works on the very first boot.
 # /etc/ssh must stay 0755 (nixos-anywhere preserves directory modes, and
@@ -29,12 +29,10 @@ chmod 0600 /tmp/portals-install/etc/ssh/ssh_host_ed25519_key
 nix run nixpkgs#ssh-to-age < /tmp/portals-install/etc/ssh/ssh_host_ed25519_key.pub
 ```
 
-Put that `age1...` key in `.sops.yaml`:
-
-- replace `# - &host_portals age1...` with `- &host_portals age1...`
-- uncomment `# - *host_portals` under `secrets/common\\.yaml$` and
-  `secrets/portals\\.yaml$` (and optionally `secrets/users/[^/]+\\.yaml$`; Home
-  Manager sops uses the user's own age key copied below).
+Update `&host_portals` in `.sops.yaml` with that `age1...` key (it is already
+listed under `secrets/common\\.yaml$`, `secrets/portals\\.yaml$`, and
+`secrets/users/[^/]+\\.yaml$`; Home Manager sops uses the user's own age key
+copied below).
 
 On a machine holding your user age key (`~/.config/sops/age/keys.txt`):
 

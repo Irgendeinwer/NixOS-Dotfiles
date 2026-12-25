@@ -39,8 +39,9 @@ web portal all read from it; a host can swap in any complete palette.
 ├── flake.nix         # Inputs, hostModuleLists, checks, packages
 ├── hosts/            # Hardware config, disko layout, custom.* toggles
 ├── lib/              # Module scanner and shared helpers
-├── modules/          # nixos, services, home-manager, nixvim, zen, plasma, overlays, theme
+├── modules/          # nixos, services, home-manager, profiles, nixvim, overlays, theme
 ├── pkgs/             # listen, zip2opus, lrclib-upload, plan, without-userns
+├── scripts/          # Host provisioning helpers (hermes-box)
 ├── tests/            # Option evaluations and runtime checks
 ├── secrets/          # sops-nix files (.sops.yaml)
 ├── assets/           # Certs, audio IRs, presets, icons
