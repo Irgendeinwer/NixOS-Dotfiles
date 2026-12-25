@@ -243,8 +243,8 @@ assert
 assert hermesSettings.providers.litellm.api == "http://127.0.0.1:4000/v1";
 assert hermesSettings.providers.litellm.session_affinity_header == "x-litellm-session-id";
 assert hermesSettings.model.provider == "custom:litellm";
-assert hermesSettings.model.default == "gemini-4-hydrogen";
-assert (builtins.head hermesSettings.fallback_providers).model == "gemini-3.8-flash";
+assert hermesSettings.model.default == "gemini-helium";
+assert (builtins.head hermesSettings.fallback_providers).model == "gemini-4-hydrogen";
 assert hermesSettings.auxiliary.compression.model == "gemini-flash-lite";
 assert hermesSettings.auxiliary.title_generation.model == "gemini-flash-lite";
 assert hermesSettings.auxiliary.approval.model == "gemini-flash-lite";
@@ -278,6 +278,17 @@ assert serverHost.custom.services.hermes.enable;
 assert serverHost.services.matrix-continuwuity.enable;
 assert serverHost.services.searx.enable;
 assert serverHost.services.hermes-agent.enable;
+assert (
+  let
+    litellmModels = lib.unique (
+      map (m: m.model_name) serverHost.services.litellm.settings.model_list
+    );
+    hermesLlm = serverHost.custom.services.hermes.llm;
+  in
+  builtins.elem hermesLlm.primaryModel litellmModels
+  && builtins.elem hermesLlm.fallbackModel litellmModels
+  && builtins.elem hermesLlm.auxiliaryModel litellmModels
+);
 assert serverHost.sops.secrets ? hermes_env;
 assert lib.all (
   dep:

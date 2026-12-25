@@ -194,13 +194,13 @@ in
 
       primaryModel = lib.mkOption {
         type = lib.types.nonEmptyStr;
-        default = "gemini-4-hydrogen";
+        default = "gemini-helium";
         description = "Primary model routed via LiteLLM for main agent turns.";
       };
 
       fallbackModel = lib.mkOption {
         type = lib.types.nonEmptyStr;
-        default = "gemini-3.8-flash";
+        default = "gemini-4-hydrogen";
         description = "Overflow fallback model when the primary RPD pool is exhausted.";
       };
 
