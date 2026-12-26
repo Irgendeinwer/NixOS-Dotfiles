@@ -1,4 +1,4 @@
-{ config, ... }:
+{ config, lib, ... }:
 {
   programs.zsh = {
     enable = true;
@@ -30,5 +30,21 @@
       ];
       theme = "robbyrussell";
     };
+
+    # Keep robbyrussell unchanged locally; prepend host/shell context only over SSH or inside a Nix shell.
+    initContent = lib.mkOrder 1500 ''
+      _junix_prompt_context() {
+        local parts=""
+        if [ -n "''${SSH_CONNECTION:-}" ] || [ -n "''${SSH_TTY:-}" ]; then
+          parts+="%B%F{yellow}%n@%m%f%b "
+        fi
+        if [ -n "''${IN_NIX_SHELL:-}" ]; then
+          parts+="%F{magenta}nix:''${IN_NIX_SHELL}%f "
+        fi
+        printf '%s' "$parts"
+      }
+      setopt PROMPT_SUBST
+      PROMPT='$(_junix_prompt_context)'"$PROMPT"
+    '';
   };
 }
