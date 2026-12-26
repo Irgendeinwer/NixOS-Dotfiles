@@ -7,34 +7,33 @@
 }:
 let
   desktopEnabled = if osConfig != null then (osConfig.custom.desktop.enable or false) else true;
-  p = config.custom.theme.palette;
-
-  # Color variables for layout.rasi, generated from the palette.
-  colors = ''
-    * {
-      bg0: ${p.bg0};
-      fg1: ${p.fg1};
-      grey2: ${p.grey2};
-      red: ${p.red};
-      yellow: ${p.yellow};
-      bg-visual-red: ${p.bg_visual_red};
-      bg-visual-yellow: ${p.bg_visual_yellow};
-      surface: ${p.bg_dim}e6;
-
-      foreground: ${p.grey0};
-      background-color: transparent;
-      highlight: underline bold ${p.accent};
-    }
-
-  '';
+  themes = import ../../../lib/rofi-themes.nix {
+    inherit pkgs;
+    palette = config.custom.theme.palette;
+  };
 in
 lib.mkIf desktopEnabled {
   programs.rofi = {
     enable = true;
-    # A string path, so Home Manager emits @theme "<file>" for it.
-    theme = "${pkgs.writeText "gruvbox-material.rasi" (colors + builtins.readFile ./layout.rasi)}";
-    # App icons in the launcher and window list from the desktop icon theme
-    settings = lib.mkIf (config.gtk.iconTheme != null) {
+    theme = "${themes.grid}";
+    # Keep flat keys so Home Manager's rasi serializer stays compatible across versions.
+    settings = {
+      modes = "drun";
+      font = "monospace 11";
+      show-icons = true;
+      terminal = "kitty";
+      matching = "fuzzy";
+      tokenize = true;
+      case-sensitive = false;
+      sort = true;
+      sorting-method = "fzf";
+      disable-history = false;
+      hover-select = false;
+      drun-match-fields = "name,generic,exec,categories,comment";
+      drun-display-format = "{name}";
+      display-drun = "Apps";
+    }
+    // lib.optionalAttrs (config.gtk.iconTheme != null) {
       icon-theme = config.gtk.iconTheme.name;
     };
   };

@@ -16,8 +16,8 @@ from .sync import sync_all
 
 
 ROFI_MESSAGE_STYLE = (
-    "message { color: @fg1; padding: 10px 14px; border: 0px 4px 2px 4px; "
-    "border-color: @fg1; background-color: transparent; } "
+    "message { color: @fg1; padding: 10px 20px; border: 0px 0px 1px 0px; "
+    "border-color: @bg3; background-color: transparent; } "
     "textbox { text-color: @fg1; background-color: transparent; }"
 )
 
@@ -25,8 +25,11 @@ ROFI_MESSAGE_STYLE = (
 
 ROFI_THEME_MAIN = (
     "window { width: 860px; height: 560px; } "
-    "listview { columns: 1; lines: 11; fixed-height: false; } "
-    "element { orientation: horizontal; children: [ element-text ]; padding: 9px 14px; } "
+    "mainbox { children: [ inputbar, message, listview ]; } "
+    "listview { columns: 1; lines: 11; fixed-height: false; spacing: 2px; padding: 8px; } "
+    "element { orientation: horizontal; children: [ element-text ]; padding: 9px 12px; "
+    "border: 0px; border-radius: 8px; } "
+    "element.selected.normal { background-color: @bg3; text-color: @fg1; } "
     "element-text { horizontal-align: 0.0; margin: 0px; } "
     + ROFI_MESSAGE_STYLE
 )
@@ -35,8 +38,11 @@ ROFI_THEME_MAIN = (
 
 ROFI_THEME_SUB = (
     "window { width: 620px; height: 340px; } "
-    "listview { columns: 1; lines: 7; fixed-height: false; } "
-    "element { orientation: horizontal; children: [ element-text ]; padding: 9px 14px; } "
+    "mainbox { children: [ inputbar, message, listview ]; } "
+    "listview { columns: 1; lines: 7; fixed-height: false; spacing: 2px; padding: 8px; } "
+    "element { orientation: horizontal; children: [ element-text ]; padding: 9px 12px; "
+    "border: 0px; border-radius: 8px; } "
+    "element.selected.normal { background-color: @bg3; text-color: @fg1; } "
     "element-text { horizontal-align: 0.0; margin: 0px; } "
     + ROFI_MESSAGE_STYLE
 )
@@ -45,9 +51,10 @@ ROFI_THEME_SUB = (
 
 ROFI_THEME_INPUT = (
     "window { width: 820px; height: 0px; } "
+    "mainbox { children: [ inputbar, message ]; } "
     "listview { enabled: false; } "
-    "message { color: @fg1; padding: 10px 14px; border: 0px 4px 4px 4px; "
-    "border-color: @fg1; border-radius: 0px 0px 20px 20px; background-color: transparent; } "
+    "message { color: @fg1; padding: 10px 20px; border: 0px; "
+    "background-color: transparent; } "
     "textbox { text-color: @fg1; background-color: transparent; }"
 )
 

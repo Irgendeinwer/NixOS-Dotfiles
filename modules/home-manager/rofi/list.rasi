@@ -1,0 +1,102 @@
+/* Compact list layout for Alt+Tab, clipboard, and power menu.
+   Color variables are prepended from lib/rofi-themes.nix. */
+
+window {
+    location: center;
+    anchor: center;
+    width: 720px;
+    border: 2px;
+    border-color: @accent;
+    border-radius: 12px;
+    background-color: @surface;
+}
+
+mainbox {
+    spacing: 0;
+    children: [ inputbar, message, listview ];
+}
+
+inputbar {
+    padding: 14px 18px 12px 18px;
+    background-color: transparent;
+    border: 0px 0px 1px 0px;
+    border-color: @bg3;
+    children: [ prompt, entry ];
+}
+
+prompt {
+    margin: 0px 10px 0px 0px;
+    text-color: @accent;
+    font: "monospace bold 11";
+}
+
+entry {
+    text-color: @fg1;
+    placeholder: "";
+}
+
+message {
+    padding: 8px 18px;
+    color: @grey2;
+    border: 0px 0px 1px 0px;
+    border-color: @bg3;
+    background-color: transparent;
+}
+
+textbox {
+    text-color: @grey2;
+    background-color: transparent;
+}
+
+listview {
+    padding: 10px;
+    columns: 1;
+    lines: 10;
+    dynamic: false;
+    cycle: true;
+    fixed-height: false;
+    spacing: 4px;
+    scrollbar: false;
+    background-color: transparent;
+}
+
+element {
+    padding: 10px 14px;
+    spacing: 10px;
+    orientation: horizontal;
+    children: [ element-icon, element-text ];
+    border: 0px;
+    border-radius: 8px;
+    text-color: @fg0;
+    background-color: transparent;
+}
+
+element.selected.normal {
+    background-color: @bg3;
+    text-color: @fg1;
+}
+
+element.normal.urgent {
+    background-color: @bg-visual-red;
+    text-color: @red;
+}
+
+element.selected.urgent {
+    background-color: @red;
+    text-color: @bg0;
+}
+
+element.alternate.normal {
+    background-color: transparent;
+}
+
+element-icon {
+    size: 20px;
+    vertical-align: 0.5;
+}
+
+element-text {
+    horizontal-align: 0.0;
+    vertical-align: 0.5;
+    text-color: inherit;
+}

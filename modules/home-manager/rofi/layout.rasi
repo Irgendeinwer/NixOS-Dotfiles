@@ -1,20 +1,15 @@
-/* Layout only: the color variables (bg0, fg1, surface, ...) are generated
-   from custom.theme.palette in rofi.nix and prepended to this file.
-   The list is a grid of app icons; text sits below each icon. Only the
-   window paints the translucent @surface: stacking it on the inner
-   widgets too would compound the alpha and hide the blur behind them. */
+/* App launcher (SUPER+W). Color variables are prepended from lib/rofi-themes.nix.
+   Only `window` paints translucent @surface so compositor blur stays single-layer.
+   Matches mako's 2px @accent frame and matte @bg1 surface. */
 
 window {
     location: center;
-    anchor:   center;
-    border-radius: 20px;
-    height: 440px;
-    width: 720px;
-
+    anchor: center;
+    width: 840px;
+    border: 2px;
+    border-color: @accent;
+    border-radius: 12px;
     background-color: @surface;
-    spacing: 0;
-    children:  [mainbox];
-    orientation: horizontal;
 }
 
 mainbox {
@@ -22,11 +17,30 @@ mainbox {
     children: [ inputbar, message, listview ];
 }
 
+inputbar {
+    padding: 16px 20px 12px 20px;
+    background-color: transparent;
+    border: 0px 0px 1px 0px;
+    border-color: @bg3;
+    children: [ prompt, entry ];
+}
+
+prompt {
+    margin: 0px 12px 0px 0px;
+    text-color: @accent;
+    font: "monospace bold 11";
+}
+
+entry {
+    text-color: @fg1;
+    placeholder: "";
+}
+
 message {
+    padding: 10px 20px;
     color: @fg1;
-    padding: 10px 14px;
-    border:  0px 4px 2px 4px;
-    border-color: @fg1;
+    border: 0px 0px 1px 0px;
+    border-color: @bg3;
     background-color: transparent;
 }
 
@@ -35,61 +49,42 @@ textbox {
     background-color: transparent;
 }
 
-inputbar {
-    color: @fg1;
-    padding: 14px;
-    background-color: transparent;
-    border-color: @fg1;
-
-    border: 4px;
-    border-radius: 20px 20px 0px 0px;
-}
-
-entry, prompt, case-indicator {
-    text-font: inherit;
-    text-color: inherit;
-}
-
-prompt {
-    margin: 0px 1em 0em 0em ;
-}
-
 listview {
-    padding: 8px;
-    border-radius: 0px 0px 20px 20px;
-    border: 0px 4px 4px 4px;
-    border-color: @fg1;
-    background-color: transparent;
-    dynamic: false;
-    columns: 5;
+    padding: 16px;
+    columns: 4;
     lines: 3;
+    dynamic: false;
     cycle: false;
     fixed-columns: true;
     fixed-height: true;
-    spacing: 4px;
+    spacing: 10px;
+    scrollbar: false;
+    background-color: transparent;
 }
 
 element {
-    padding: 12px 6px;
+    padding: 16px 8px;
     orientation: vertical;
     children: [ element-icon, element-text ];
+    border: 0px;
     border-radius: 10px;
-    color: @foreground;
-    text-color: @fg1;
+    text-color: @fg0;
     background-color: transparent;
 }
 
 element.normal.active {
     background-color: @bg-visual-yellow;
+    text-color: @fg1;
 }
 
 element.normal.urgent {
     background-color: @bg-visual-red;
+    text-color: @red;
 }
 
 element.selected.normal {
-    background-color: @grey2;
-    text-color: @bg0;
+    background-color: @bg3;
+    text-color: @accent;
 }
 
 element.selected.active {
@@ -107,31 +102,15 @@ element.alternate.normal {
 }
 
 element-icon {
-    size: 56px;
+    size: 52px;
     horizontal-align: 0.5;
     vertical-align: 0.5;
-    /* Follow the cell state, so the selected entry gets dark text */
     text-color: inherit;
 }
 
 element-text {
     horizontal-align: 0.5;
     vertical-align: 0.5;
-    margin: 6px 0px 0px 0px;
+    margin: 10px 0px 0px 0px;
     text-color: inherit;
-}
-
-button {
-    padding: 6px;
-    color: @foreground;
-    horizontal-align: 0.5;
-
-    border: 2px 0px 2px 2px;
-    border-radius: 5px;
-    border-color: @foreground;
-}
-
-button.selected.normal {
-    border: 2px 0px 2px 2px;
-    border-color: @foreground;
 }

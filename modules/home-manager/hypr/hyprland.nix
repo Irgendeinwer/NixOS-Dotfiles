@@ -30,6 +30,10 @@ let
         (config.custom.desktop.planner.duxCalendar.enable or true)
     );
   scripts = pkgs.custom or (import ../../../pkgs/scripts { inherit lib pkgs; });
+  rofiThemes = import ../../../lib/rofi-themes.nix {
+    inherit pkgs;
+    palette = p;
+  };
   # Frosted desktop layers, opt-in per host (the laptop skips the cost)
   layerBlur =
     if osConfig != null then (osConfig.custom.desktop.hyprland.layerBlur or false) else false;
@@ -80,6 +84,7 @@ let
         systemd
         hyprshutdown
       ];
+      runtimeEnv.LIST_THEME = "${rofiThemes.list}";
       text = builtins.readFile ./scripts/power-menu.sh;
     }
   );
@@ -93,6 +98,7 @@ let
         jq
         hyprland
       ];
+      runtimeEnv.LIST_THEME = "${rofiThemes.list}";
       text = builtins.readFile ./scripts/window-switcher.sh;
     }
   );
@@ -142,6 +148,7 @@ lib.mkIf hyprlandEnabled {
         makoctl = "${makoctl}",
         kitty = "${kitty}",
         rofi = "${rofi}",
+        rofi_list_theme = "${rofiThemes.list}",
         ${lib.optionalString plannerEnabled ''
           plan_rofi_cmd = "${planBin} rofi",
           plan_capture_cmd = "${planBin} rofi --capture",

@@ -5,6 +5,7 @@
 # with the icon from each window's desktop entry instead, which is
 # the same source drun uses, so the two always agree.
 # Wrapped by writeShellApplication (errexit, nounset, pipefail, shellcheck).
+: "${LIST_THEME:?}"
 
 icon_for() {
   # Echo the Icon= value of the desktop file for app_id $1. Falls back
@@ -47,33 +48,16 @@ icon_for() {
 
 clients=$(hyprctl clients -j)
 
-# Most recently focused first: focusHistoryID 0 is the active window,
-# counting up by last focus; never-focused windows report -1, send
-# those last.
-mapfile -t rows < <(
-  printf '%s' "$clients" | jq -r '
-    sort_by(if (.focusHistoryID // -1) < 0 then 1048576 else .focusHistoryID end)
-    | .[]
-    | [(.address // ""), (.class // ""), ((.title // "") | gsub("[\\t\\n\\r]"; " "))]
-    | @tsv'
-)
-
-[ "${#rows[@]}" -gt 0 ] || exit 0
-
 declare -a addrs=() texts=() icons=()
 declare -A icon_cache=()
-for row in "${rows[@]}"; do
-  # Split by hand: read with a tab IFS would merge empty fields.
-  addr=${row%%$'\t'*}
-  rest=${row#*$'\t'}
-  class=${rest%%$'\t'*}
-  title=${rest#*$'\t'}
+
+# Most recently focused first: focusHistoryID 0 is the active window,
+# counting up by last focus; never-focused windows report -1, send
+# those last. NUL delimiters avoid @tsv backslash escaping and keep
+# arbitrary titles/classes intact.
+while IFS= read -r -d '' addr && IFS= read -r -d '' class && IFS= read -r -d '' display; do
   addrs+=("$addr")
-  if [ -n "$title" ]; then
-    texts+=("$title")
-  else
-    texts+=("${class:-window}")
-  fi
+  texts+=("$display")
   if [ -z "$class" ]; then
     icons+=("")
   elif [[ -v icon_cache["$class"] ]]; then
@@ -83,11 +67,27 @@ for row in "${rows[@]}"; do
     icon_cache["$class"]="$icon"
     icons+=("$icon")
   fi
-done
+done < <(
+  printf '%s' "$clients" | jq -j '
+    def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
+    def flat: gsub("[\\t\\n\\r]"; " ");
+    sort_by(if (.focusHistoryID // -1) < 0 then 1048576 else .focusHistoryID end)
+    | .[]
+    | ((.class // "") | flat) as $cls
+    | ((.title // "") | flat) as $ttl
+    | (if $ttl != "" then $ttl else (if $cls != "" then $cls else "window" end) end) as $label
+    | (if ($cls != "" and (($label | ascii_downcase | contains($cls | ascii_downcase)) | not))
+       then ($label | esc) + "  <span alpha=\u002755%\u0027 size=\u0027small\u0027>· " + ($cls | esc) + "</span>"
+       else ($label | esc)
+       end) as $display
+    | ((.address // "") | flat), "\u0000", $cls, "\u0000", $display, "\u0000"'
+)
 
-rofi_args=(-dmenu -no-custom -show-icons -format i -p "Windows")
+[ "${#addrs[@]}" -gt 0 ] || exit 0
+
+rofi_args=(-dmenu -i -no-custom -markup-rows -show-icons -format i -p "Windows" -theme "$LIST_THEME")
 # Preselect the previously used window, so Enter switches straight back.
-if [ "${#rows[@]}" -gt 1 ]; then
+if [ "${#addrs[@]}" -gt 1 ]; then
   rofi_args+=(-selected-row 1)
 fi
 

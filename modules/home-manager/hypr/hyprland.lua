@@ -220,7 +220,7 @@ ctx.apply_hdr_toggle(mainMod)
 
 -- Utilities
 hl.bind("PRINT", hl.dsp.exec_cmd(ctx.hyprshot_cmd))
-hl.bind(mainMod .. " + V", hl.dsp.exec_cmd(string.format([[sel="$(%s list | %s -dmenu -theme-str 'window { width: 760px; height: 470px; } listview { columns: 1; lines: 10; fixed-height: false; } element { orientation: horizontal; children: [ element-text ]; padding: 10px 14px; } element-text { horizontal-align: 0.0; margin: 0px; }')" && [ -n "$sel" ] && printf '%%s' "$sel" | %s decode | %s]], ctx.cliphist, ctx.rofi, ctx.cliphist, ctx.wl_copy)))
+hl.bind(mainMod .. " + V", hl.dsp.exec_cmd(string.format([[sel="$(%s list | %s -dmenu -i -p 'Clipboard' -theme '%s')" && [ -n "$sel" ] && printf '%%s' "$sel" | %s decode | %s]], ctx.cliphist, ctx.rofi, ctx.rofi_list_theme, ctx.cliphist, ctx.wl_copy)))
 hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(ctx.time_pulse_cmd))
 hl.bind(mainMod .. " + N", toggle_dnd)
 
