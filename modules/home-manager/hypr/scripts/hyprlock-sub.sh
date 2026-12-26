@@ -1,6 +1,11 @@
 # shellcheck shell=bash
-ARTIST=$(playerctl metadata --format '{{artist}}' 2>/dev/null)
-ALBUM=$(playerctl metadata --format '{{album}}' 2>/dev/null)
+ARTIST=""
+ALBUM=""
+IFS=$'\x1f' read -r -d '' ARTIST ALBUM < <(playerctl metadata --format "{{artist}}"$'\x1f'"{{album}}" 2>/dev/null) || true
+ARTIST="${ARTIST%$'\n'}"
+ALBUM="${ALBUM%$'\n'}"
+ARTIST="${ARTIST//$'\n'/ }"
+ALBUM="${ALBUM//$'\n'/ }"
 if [ -n "$ARTIST" ] || [ -n "$ALBUM" ]; then
   if [ -n "$ARTIST" ] && [ -n "$ALBUM" ]; then
     TEXT="$ARTIST — $ALBUM"

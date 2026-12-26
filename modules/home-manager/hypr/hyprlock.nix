@@ -126,12 +126,30 @@ lib.mkIf hyprlandEnabled {
         hide_cursor = true;
         ignore_empty_input = true;
         immediate_render = false;
+        disable_loading_bar = true;
         text_trim = true;
+      };
+
+      # Only global fadeIn/fadeOut and input-field animations exist in hyprlock;
+      # paired with immediate_render = false this fades the screen in once ready.
+      # Home Manager's default importantPrefixes emits `bezier` before `animation`.
+      animations = {
+        enabled = true;
+        bezier = [
+          "linear, 1, 1, 0, 0"
+          "snappy, 0.16, 1.0, 0.3, 1.0"
+        ];
+        animation = [
+          "fadeIn, 1, 3, snappy"
+          "fadeOut, 1, 2, linear"
+          "inputFieldDots, 1, 2, linear"
+        ];
       };
 
       background = [
         {
           monitor = "";
+          color = rgb p.bg_dim;
           path = "${inputs.wallpaper}/image/nix-flake-gruvbox.png";
           blur_passes = 3;
           blur_size = 7;

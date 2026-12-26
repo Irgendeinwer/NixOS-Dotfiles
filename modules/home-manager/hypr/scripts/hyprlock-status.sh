@@ -1,13 +1,21 @@
 # shellcheck shell=bash
-STATUS=$(playerctl status 2>/dev/null)
+META=$(playerctl metadata --format "{{status}}"$'\x1f'"{{duration(position)}}"$'\x1f'"{{duration(mpris:length)}}"$'\x1f'"{{position}}"$'\x1f'"{{mpris:length}}" 2>/dev/null || true)
+IFS=$'\x1f' read -r STATUS POS_STR LEN_STR POS_US LEN_US <<< "$META"
+if [ -z "$STATUS" ]; then
+  STATUS=$(playerctl status 2>/dev/null || true)
+fi
+
 if [ "$STATUS" = "Playing" ]; then ICON="󰐊"; elif [ "$STATUS" = "Paused" ]; then ICON="󰏤"; else ICON="󰓛"; fi
 
-POS_STR=$(playerctl metadata --format '{{duration(position)}} / {{duration(mpris:length)}}' 2>/dev/null || true)
-POS_US=$(playerctl metadata --format '{{position}}' 2>/dev/null || echo 0)
-LEN_US=$(playerctl metadata --format '{{mpris:length}}' 2>/dev/null || echo 0)
+TIME_STR=""
+if [ -n "$POS_STR" ] && [ -n "$LEN_STR" ]; then
+  TIME_STR="$POS_STR / $LEN_STR"
+elif [ -n "$POS_STR" ]; then
+  TIME_STR="$POS_STR"
+fi
 
-if [ -n "$POS_STR" ] && [ "$LEN_US" -gt 0 ] 2>/dev/null; then
-  PCT=$(( POS_US * 100 / LEN_US ))
+if [ -n "$STATUS" ] && [ -n "$TIME_STR" ] && [[ "${POS_US:-0}" =~ ^-?[0-9]+$ ]] && [[ "${LEN_US:-0}" =~ ^[0-9]+$ ]] && [ "${LEN_US:-0}" -gt 0 ]; then
+  PCT=$(( ${POS_US:-0} * 100 / LEN_US ))
   [ "$PCT" -lt 0 ] && PCT=0
   [ "$PCT" -gt 100 ] && PCT=100
   BAR_LEN=8
@@ -16,9 +24,9 @@ if [ -n "$POS_STR" ] && [ "$LEN_US" -gt 0 ] 2>/dev/null; then
   [ "$FILLED" -gt 0 ] && BF=$(printf '━%.0s' $(seq 1 $FILLED)) || BF=""
   [ "$UNFILLED" -gt 0 ] && BU=$(printf '─%.0s' $(seq 1 $UNFILLED)) || BU=""
   BAR="${BF}●${BU}"
-  echo "$ICON  $POS_STR  $BAR"
-elif [ -n "$POS_STR" ]; then
-  echo "$ICON  $POS_STR"
+  echo "$ICON  $TIME_STR  $BAR"
+elif [ -n "$STATUS" ] && [ -n "$TIME_STR" ]; then
+  echo "$ICON  $TIME_STR"
 else
   echo "$ICON  Idle"
 fi
