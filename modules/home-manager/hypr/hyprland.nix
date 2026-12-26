@@ -115,6 +115,7 @@ lib.mkIf hyprlandEnabled {
     stylePath = pkgs.writeText "swayosd.css" (
       ''
         @define-color swayosd_bg3 ${p.bg3};
+        @define-color swayosd_bg1 ${p.bg1};
         @define-color swayosd_bg0 ${p.bg0};
         @define-color swayosd_fg0 ${p.fg0};
         @define-color swayosd_accent ${p.accent};

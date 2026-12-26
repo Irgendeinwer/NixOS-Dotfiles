@@ -49,7 +49,7 @@ hl.config({
   general = {
     gaps_in = 2,
     gaps_out = 4,
-    border_size = 1,
+    border_size = 2,
     col = {
       active_border = {
         colors = { "rgba(" .. ctx.color_accent .. "ee)", "rgba(" .. ctx.color_orange .. "ee)" },
@@ -80,7 +80,15 @@ hl.config({
   decoration = {
     rounding = 3,
     blur = {
-      enabled = false,
+      -- Global switch: hl.layer_rule blur is a no-op while this is false.
+      enabled = ctx.layer_blur,
+      size = 6,
+      passes = 2,
+      new_optimizations = true,
+      noise = 0.015,
+      contrast = 0.92,
+      brightness = 0.85,
+      ignore_opacity = false,
     },
     shadow = {
       enabled = false,
@@ -93,6 +101,19 @@ hl.config({
     hide_on_key_press = true,
   },
 })
+
+-- Snappy, damped curves (zero overshoot/wobble).
+hl.curve("snappy", { type = "bezier", points = { { 0.16, 1.0 }, { 0.3, 1.0 } } })
+hl.curve("fadeOut", { type = "bezier", points = { { 0.3, 0.0 }, { 0.8, 0.15 } } })
+
+hl.animation({ leaf = "global", enabled = true, speed = 3.5, bezier = "snappy" })
+hl.animation({ leaf = "windowsIn", enabled = true, speed = 2.6, bezier = "snappy", style = "popin 92%" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.8, bezier = "fadeOut", style = "popin 95%" })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = 2.8, bezier = "snappy" })
+hl.animation({ leaf = "border", enabled = true, speed = 2.2, bezier = "snappy" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 2.6, bezier = "snappy", style = "slidefade 12%" })
+hl.animation({ leaf = "layersIn", enabled = true, speed = 2.0, bezier = "snappy", style = "fade" })
+hl.animation({ leaf = "layersOut", enabled = true, speed = 1.4, bezier = "fadeOut", style = "fade" })
 
 --------------------------------------------------
 -- Gestures & Workspace Rules
@@ -175,7 +196,7 @@ local mainMod = "SUPER"
 
 -- App shortcuts
 hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(ctx.kitty))
-hl.bind(mainMod .. " + W", hl.dsp.exec_cmd(ctx.rofi .. " -show drun -show-icons"))
+hl.bind(mainMod .. " + W", hl.dsp.exec_cmd(ctx.rofi .. " -show drun"))
 if ctx.plan_rofi_cmd then
   hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(ctx.plan_rofi_cmd))
   hl.bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd(ctx.plan_capture_cmd))

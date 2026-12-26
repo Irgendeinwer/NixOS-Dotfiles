@@ -1,10 +1,10 @@
 window#osd {
-  border-radius: 999px;
-  border: 1px solid @swayosd_bg3;
-  background: alpha(@swayosd_bg0, 0.97);
+  border-radius: 10px;
+  border: 2px solid @swayosd_accent;
+  background: alpha(@swayosd_bg1, 0.88);
 }
 window#osd #container {
-  margin: 16px;
+  margin: 14px 16px;
 }
 window#osd image,
 window#osd label {
@@ -16,7 +16,7 @@ window#osd image:disabled {
 }
 window#osd progressbar,
 window#osd segmentedprogress {
-  min-height: 6px;
+  min-height: 5px;
   border-radius: 999px;
   background: transparent;
   border: none;
