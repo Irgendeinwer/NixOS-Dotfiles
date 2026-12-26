@@ -12,7 +12,7 @@ let
     hi_fg = p.red;
     selected_bg = p.accent;
     selected_fg = p.bg0;
-    inactive_fg = p.bg0;
+    inactive_fg = p.grey0;
     graph_text = p.bg5;
     proc_misc = p.green;
     cpu_box = p.grey0;
