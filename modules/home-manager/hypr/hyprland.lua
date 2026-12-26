@@ -197,6 +197,9 @@ local mainMod = "SUPER"
 -- App shortcuts
 hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(ctx.kitty))
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd(ctx.rofi .. " -show drun"))
+if ctx.yazi_cmd then
+  hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(ctx.yazi_cmd))
+end
 if ctx.plan_rofi_cmd then
   hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(ctx.plan_rofi_cmd))
   hl.bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd(ctx.plan_capture_cmd))

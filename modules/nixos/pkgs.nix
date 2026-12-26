@@ -18,7 +18,6 @@ in
       antigravity-cli
       appimage-run
       unar
-      yazi
       keepassxc
       qbittorrent-nox
     ];

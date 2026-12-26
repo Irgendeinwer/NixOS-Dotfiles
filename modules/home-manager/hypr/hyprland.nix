@@ -53,6 +53,8 @@ let
   rofi = "${pkgs.rofi}/bin/rofi";
   signal = "${pkgs.signal-desktop}/bin/signal-desktop";
   easyeffects = "${pkgs.easyeffects}/bin/easyeffects";
+  yaziPkg = config.programs.yazi.package or pkgs.yazi;
+  yaziCmd = "${kitty} --class yazi -e ${lib.getExe yaziPkg}";
 
   # CLI Utilities
   brightnessctl = "${pkgs.brightnessctl}/bin/brightnessctl";
@@ -149,6 +151,9 @@ lib.mkIf hyprlandEnabled {
         kitty = "${kitty}",
         rofi = "${rofi}",
         rofi_list_theme = "${rofiThemes.list}",
+        ${lib.optionalString (config.programs.yazi.enable or false) ''
+          yazi_cmd = "${yaziCmd}",
+        ''}
         ${lib.optionalString plannerEnabled ''
           plan_rofi_cmd = "${planBin} rofi",
           plan_capture_cmd = "${planBin} rofi --capture",
