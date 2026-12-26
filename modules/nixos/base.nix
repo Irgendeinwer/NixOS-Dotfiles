@@ -69,6 +69,10 @@ in
     environment.shells = with pkgs; [ zsh ];
     programs.zsh.enable = true;
 
+    # Remove nano and default EDITOR to nvim across PAM sessions and shells.
+    programs.nano.enable = false;
+    environment.sessionVariables.EDITOR = "nvim";
+
     # Package manager settings
     nixpkgs.config.allowUnfree = true;
     nix.settings.experimental-features = [
