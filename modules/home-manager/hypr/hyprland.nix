@@ -11,6 +11,7 @@ let
   inherit (import ../../theme/lib.nix { inherit lib; }) hex;
   hyprlandEnabled =
     if osConfig != null then (osConfig.custom.desktop.hyprland.enable or false) else true;
+  hasNixosHyprland = osConfig != null && (osConfig.programs.hyprland.enable or false);
   # The autostarted apps below belong to optional feature modules: launch
   # them only when the host enables those features (they install the apps).
   messagingEnabled =
@@ -53,8 +54,17 @@ let
   rofi = "${pkgs.rofi}/bin/rofi";
   signal = "${pkgs.signal-desktop}/bin/signal-desktop";
   easyeffects = "${pkgs.easyeffects}/bin/easyeffects";
-  yaziPkg = config.programs.yazi.package or pkgs.yazi;
-  yaziCmd = "${kitty} --class yazi -e ${lib.getExe yaziPkg}";
+  fileManagerEnabled =
+    if osConfig != null then
+      (osConfig.custom.desktop.fileManager.enable or false)
+    else
+      (config.custom.desktop.fileManager.enable or false);
+  fileManagerPkg =
+    if osConfig != null then
+      (osConfig.custom.desktop.fileManager.package or config.custom.desktop.fileManager.package)
+    else
+      (config.custom.desktop.fileManager.package or pkgs.nemo-with-extensions);
+  fileManagerCmd = lib.getExe' fileManagerPkg "nemo";
 
   # CLI Utilities
   brightnessctl = "${pkgs.brightnessctl}/bin/brightnessctl";
@@ -136,6 +146,7 @@ lib.mkIf hyprlandEnabled {
   wayland.windowManager.hyprland = {
     enable = true;
     configType = "lua";
+    portalPackage = lib.mkIf hasNixosHyprland null;
     systemd.enable = true;
     systemd.variables = [ "--all" ];
     extraConfig = ''
@@ -151,8 +162,8 @@ lib.mkIf hyprlandEnabled {
         kitty = "${kitty}",
         rofi = "${rofi}",
         rofi_list_theme = "${rofiThemes.list}",
-        ${lib.optionalString (config.programs.yazi.enable or false) ''
-          yazi_cmd = "${yaziCmd}",
+        ${lib.optionalString fileManagerEnabled ''
+          file_manager_cmd = "${fileManagerCmd}",
         ''}
         ${lib.optionalString plannerEnabled ''
           plan_rofi_cmd = "${planBin} rofi",

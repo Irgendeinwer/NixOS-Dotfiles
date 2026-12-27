@@ -71,6 +71,7 @@
       sound.enable = true;
       gaming.enable = true;
       tools.enable = true;
+      fileManager.enable = true;
       browsers.enable = true;
       messaging.enable = true;
       media.enable = true;

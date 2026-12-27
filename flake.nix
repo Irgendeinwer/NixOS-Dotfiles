@@ -311,6 +311,14 @@
           inherit nixpkgs pkgs self;
           sopsModule = inputs.sops-nix.nixosModules.sops;
         };
+        file-manager-options = import ./tests/file-manager-options.nix {
+          inherit
+            inputs
+            nixpkgs
+            pkgs
+            self
+            ;
+        };
         tailscale-options = import ./tests/tailscale-options.nix { inherit nixpkgs pkgs self; };
         syncthing-options = import ./tests/syncthing-options.nix { inherit nixpkgs pkgs self; };
         navidrome-options = import ./tests/navidrome-options.nix { inherit nixpkgs pkgs self; };
