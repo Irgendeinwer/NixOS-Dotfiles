@@ -64,8 +64,10 @@ in
         "XDG_STATE_HOME=${config.xdg.stateHome}"
       ];
       # Coalesce rapid commits during bulk downloads before reading the DB.
-      ExecStartPre = "${pkgs.coreutils}/bin/sleep 3";
-      ExecStart = "${lib.getExe pkgs.custom.lrcget-export-yaml} --update-managed --quiet";
+      ExecStartPre = "${pkgs.coreutils}/bin/sleep 8";
+      ExecStart = "${lib.getExe pkgs.custom.lrcget-export-yaml} --update-managed --quiet --recheck-sec 2";
+      Nice = 19;
+      IOSchedulingClass = "idle";
       NoNewPrivileges = true;
       PrivateTmp = true;
       UMask = "0022";
