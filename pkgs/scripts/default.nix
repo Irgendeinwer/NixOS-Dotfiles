@@ -42,6 +42,13 @@ in
     meta.description = "Batch lyric uploader for LRCLIB with proof-of-work solver";
   };
 
+  lrcget-export-yaml = mkPythonScript {
+    name = "lrcget-export-yaml";
+    src = ./lrcget-export-yaml.py;
+    pythonPackages = ps: [ ps.pyyaml ];
+    meta.description = "Export Lyricsfile YAML sidecars from LRCGET's SQLite database";
+  };
+
   zip2opus = mkShellScript {
     name = "zip2opus";
     src = ./zip2opus.sh;

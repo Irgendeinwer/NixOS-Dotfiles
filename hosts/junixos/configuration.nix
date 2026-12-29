@@ -19,6 +19,7 @@
     ffmpeg
     gimp
     gparted
+    lrcget
     tree
   ];
 
