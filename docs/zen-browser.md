@@ -241,7 +241,7 @@ this configuration: their activation would separately mutate the same files.
        fi
      done
    done
-   for name in zen-prefs-nix-managed.json zen-extension-buttons-nix-managed.json; do
+   for name in zen-prefs-nix-managed.json zen-extension-buttons-nix-managed.json zen-boosts-nix-managed.json; do
      if [ -e "$profile/$name" ] || [ -L "$profile/$name" ]; then ls -ld -- "$profile/$name"; fi
    done
    ```
@@ -252,10 +252,10 @@ this configuration: their activation would separately mutate the same files.
    generations. After the independent backup, inspect any collision, migrate
    wanted preferences/CSS into Nix, and move the original to a **new unused**
    name. Do not overwrite an existing backup or use `force`. The helper also
-   stops if either upstream cleanup marker above exists: those upstream
-   fragments could otherwise edit `prefs.js`. Inspect and back up the marker
-   and prefs, and only move the marker aside after deciding how to preserve its
-   old settings.
+   stops if any upstream cleanup marker above exists: those upstream
+   fragments could otherwise edit `prefs.js`, `zen-boosts.jsonlz4`, or
+   `zen-boosts/`. Inspect and back up the marker and the affected files, and
+   only move the marker aside after deciding how to preserve their old state.
 4. Build without activation, then switch with Zen still closed. Use the host
    name for the machine you are on:
 

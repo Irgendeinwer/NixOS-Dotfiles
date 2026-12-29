@@ -143,12 +143,14 @@ let
     assert !profile.bookmarks.enable && !profile.search.enable && !profile.handlers.enable;
     assert !zen.setAsDefaultBrowser;
     assert zen.policies.DisableAppUpdate && zen.policies.DisableTelemetry;
-    # These upstream cleanup fragments have no declared presets/buttons. The
-    # preflight blocks their old markers instead of letting them alter prefs.js.
+    # These upstream cleanup fragments have no declared presets/buttons/boosts.
+    # The preflight blocks their old markers instead of letting them alter
+    # prefs.js, zen-boosts.jsonlz4 or zen-boosts/.
     assert
       map (fragment: fragment.skipSubject) zen.activationFragments.default == [
         "preset prefs"
         "extension buttons"
+        "boosts"
       ];
     true;
   checkHost =

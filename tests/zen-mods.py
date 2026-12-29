@@ -515,7 +515,7 @@ class ZenModsTests(unittest.TestCase):
             marker = self.profile / name
             marker.symlink_to(self.base / "missing")
             result = self.call("check", ok=False)
-            self.assertIn("upstream prefs.js cleanup", result.stderr)
+            self.assertIn("upstream profile cleanup", result.stderr)
             self.assertTrue(marker.is_symlink())
             self.assertEqual(
                 (self.profile / "prefs.js").read_bytes(), b"keep these prefs"
