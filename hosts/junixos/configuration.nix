@@ -16,6 +16,7 @@
 
   # Host-specific system packages
   environment.systemPackages = with pkgs; [
+    bdcc
     ffmpeg
     gimp
     gparted
