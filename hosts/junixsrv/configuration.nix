@@ -69,6 +69,14 @@
     };
   };
 
+  # Restart lingering user managers (e.g. hermes) after abnormal/OOM kills so
+  # switch-to-configuration does not fail on a dead /run/user/<uid>/bus socket.
+  # Clean stops and logouts stay stopped.
+  systemd.services."user@".serviceConfig = {
+    Restart = "on-failure";
+    RestartSec = "5s";
+  };
+
   # Initial NixOS release version for state compatibility
   system.stateVersion = "26.11";
 }
