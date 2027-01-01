@@ -10,7 +10,7 @@ let
   gettyCfg = config.custom.desktop.getty;
 
   tuigreetCmd = lib.concatStringsSep " " [
-    "${pkgs.tuigreet}/bin/tuigreet"
+    (lib.getExe pkgs.tuigreet)
     "--time"
     "--time-format '%A, %d %B %Y - %H:%M'"
     "--remember"

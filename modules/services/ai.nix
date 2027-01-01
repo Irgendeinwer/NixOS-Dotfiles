@@ -61,8 +61,8 @@ let
 
   # Wrapper script that retrieves the decrypted Tavily key from RAM
   tavilyMcp = pkgs.writeShellScriptBin "tavily-mcp" ''
-    export TAVILY_API_KEY="$(${pkgs.coreutils}/bin/cat ${config.sops.secrets.tavily_key_1.path})"
-    exec ${pkgs.nodejs}/bin/npx -y tavily-mcp@latest "$@"
+    export TAVILY_API_KEY="$(${lib.getExe' pkgs.coreutils "cat"} ${config.sops.secrets.tavily_key_1.path})"
+    exec ${lib.getExe' pkgs.nodejs "npx"} -y tavily-mcp@latest "$@"
   '';
 in
 {
@@ -184,7 +184,7 @@ in
         Group = "litellm";
         PrivateUsers = lib.mkForce false;
         ExecStartPre = lib.mkBefore [
-          "+${pkgs.coreutils}/bin/chown -R litellm:litellm ${config.services.litellm.stateDir}"
+          "+${lib.getExe' pkgs.coreutils "chown"} -R litellm:litellm ${config.services.litellm.stateDir}"
         ];
       };
     })

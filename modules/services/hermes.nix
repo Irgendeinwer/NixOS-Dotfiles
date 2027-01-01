@@ -130,24 +130,24 @@ let
     "Terminal commands run over SSH inside ${sshSandboxName} (Ubuntu 26.04.1 LTS resolute, "
     + "cwd ${cfg.ssh.remoteCwd}) with passwordless sudo apt, uv, pip, npm, and git.";
   sshKeygenPreStart = lib.mkBefore ''
-    ${pkgs.coreutils}/bin/install -d -m 0700 "${stateDir}/.ssh"
+    ${lib.getExe' pkgs.coreutils "install"} -d -m 0700 "${stateDir}/.ssh"
     if [ ! -s "${defaultSshKeyPath}" ]; then
-      ${pkgs.coreutils}/bin/rm -f "${defaultSshKeyPath}" "${defaultSshKeyPath}.pub"
-      ${pkgs.openssh}/bin/ssh-keygen -q -t ed25519 -N "" \
+      ${lib.getExe' pkgs.coreutils "rm"} -f "${defaultSshKeyPath}" "${defaultSshKeyPath}.pub"
+      ${lib.getExe' pkgs.openssh "ssh-keygen"} -q -t ed25519 -N "" \
         -C "hermes@${config.networking.hostName}" \
         -f "${defaultSshKeyPath}"
     elif [ ! -s "${defaultSshKeyPath}.pub" ]; then
-      pub_tmp="$(${pkgs.coreutils}/bin/mktemp "${stateDir}/.ssh/id_hermes_box.pub.XXXXXX")"
-      if ${pkgs.openssh}/bin/ssh-keygen -y -f "${defaultSshKeyPath}" > "$pub_tmp"; then
-        ${pkgs.coreutils}/bin/chmod 0644 "$pub_tmp"
-        ${pkgs.coreutils}/bin/mv -f "$pub_tmp" "${defaultSshKeyPath}.pub"
+      pub_tmp="$(${lib.getExe' pkgs.coreutils "mktemp"} "${stateDir}/.ssh/id_hermes_box.pub.XXXXXX")"
+      if ${lib.getExe' pkgs.openssh "ssh-keygen"} -y -f "${defaultSshKeyPath}" > "$pub_tmp"; then
+        ${lib.getExe' pkgs.coreutils "chmod"} 0644 "$pub_tmp"
+        ${lib.getExe' pkgs.coreutils "mv"} -f "$pub_tmp" "${defaultSshKeyPath}.pub"
       else
-        ${pkgs.coreutils}/bin/rm -f "$pub_tmp"
+        ${lib.getExe' pkgs.coreutils "rm"} -f "$pub_tmp"
         exit 1
       fi
     fi
-    ${pkgs.coreutils}/bin/chmod 0600 "${defaultSshKeyPath}"
-    ${pkgs.coreutils}/bin/chmod 0644 "${defaultSshKeyPath}.pub"
+    ${lib.getExe' pkgs.coreutils "chmod"} 0600 "${defaultSshKeyPath}"
+    ${lib.getExe' pkgs.coreutils "chmod"} 0644 "${defaultSshKeyPath}.pub"
   '';
 in
 {
@@ -451,15 +451,15 @@ in
               secret_file="$secret_dir/secret_key"
               if [ ! -s "$secret_file" ]; then
                 umask 077
-                secret_tmp="$(${pkgs.coreutils}/bin/mktemp "$secret_dir/.secret_key.XXXXXX")"
-                if ${pkgs.openssl}/bin/openssl rand -hex 32 > "$secret_tmp"; then
-                  ${pkgs.coreutils}/bin/mv -f "$secret_tmp" "$secret_file"
+                secret_tmp="$(${lib.getExe' pkgs.coreutils "mktemp"} "$secret_dir/.secret_key.XXXXXX")"
+                if ${lib.getExe pkgs.openssl} rand -hex 32 > "$secret_tmp"; then
+                  ${lib.getExe' pkgs.coreutils "mv"} -f "$secret_tmp" "$secret_file"
                 else
-                  ${pkgs.coreutils}/bin/rm -f "$secret_tmp"
+                  ${lib.getExe' pkgs.coreutils "rm"} -f "$secret_tmp"
                   exit 1
                 fi
               fi
-              export SEARX_SECRET_KEY="$(${pkgs.coreutils}/bin/cat "$secret_file")"
+              export SEARX_SECRET_KEY="$(${lib.getExe' pkgs.coreutils "cat"} "$secret_file")"
             '';
           })
           (lib.mkIf isContainer {

@@ -23,7 +23,7 @@ in
 # writes any links. checkZenMods then checks membership in that registry.
 lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
   PATH=${lib.makeBinPath [ pkgs.coreutils ]}:"$PATH" \
-    ${pkgs.bash}/bin/bash ${../modules/home-manager/scripts/check-zen-profile.sh} ${
+    ${lib.getExe pkgs.bash} ${../modules/home-manager/scripts/check-zen-profile.sh} ${
       lib.escapeShellArgs (
         [
           (absoluteHomePath zen.configPath)

@@ -295,7 +295,7 @@ in
         };
         Service = {
           Type = "simple";
-          ExecStart = "${scripts.plan}/bin/plan daemon";
+          ExecStart = "${lib.getExe scripts.plan} daemon";
           Restart = "on-failure";
           RestartSec = 10;
         };

@@ -65,7 +65,7 @@
             chmod -R u+w "$out/libexec/${name}"
             ruff check --no-cache --select E9,F ${ignoreFlag} "$out/libexec/${name}"
             python3 -m compileall -q "$out/libexec/${name}"
-            makeWrapper "${pyEnv}/bin/python3" "$out/bin/${name}" \
+            makeWrapper "${lib.getExe pyEnv}" "$out/bin/${name}" \
               --prefix PYTHONPATH : "$out/libexec" \
               --add-flags "-B -m ${name}" \
               ${pathWrapper}
@@ -76,7 +76,7 @@
             cp ${src} "$out/libexec/${name}.py"
             ruff check --no-cache --select E9,F ${ignoreFlag} "$out/libexec/${name}.py"
             python3 -m py_compile "$out/libexec/${name}.py"
-            makeWrapper "${pyEnv}/bin/python3" "$out/bin/${name}" \
+            makeWrapper "${lib.getExe pyEnv}" "$out/bin/${name}" \
               --add-flags "-B $out/libexec/${name}.py" \
               ${pathWrapper}
           ''

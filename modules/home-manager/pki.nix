@@ -20,7 +20,7 @@ let
       defaultCaFile
     else
       null;
-  certutil = "${pkgs.nssTools}/bin/certutil";
+  certutil = lib.getExe' pkgs.nssTools "certutil";
   caName = "Junix Internal Root CA";
 in
 lib.mkIf (desktopEnabled && localCaCert != null) {

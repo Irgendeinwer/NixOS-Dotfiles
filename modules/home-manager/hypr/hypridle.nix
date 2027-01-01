@@ -8,9 +8,9 @@ let
   # Same gate as hyprland.nix: skip when another compositor is in use
   hyprlandEnabled =
     if osConfig != null then (osConfig.custom.desktop.hyprland.enable or false) else true;
-  hyprctl = "${pkgs.hyprland}/bin/hyprctl";
-  hyprlock = "${pkgs.hyprlock}/bin/hyprlock";
-  loginctl = "${pkgs.systemd}/bin/loginctl";
+  hyprctl = lib.getExe' pkgs.hyprland "hyprctl";
+  hyprlock = lib.getExe pkgs.hyprlock;
+  loginctl = lib.getExe' pkgs.systemd "loginctl";
 
   # Hyprland runs a Lua config: `hyprctl keyword` is rejected and `hyprctl
   # dispatch` evaluates its argument as a Lua dispatcher expression. Wrapped in
@@ -24,7 +24,7 @@ lib.mkIf hyprlandEnabled {
     enable = true;
     settings = {
       general = {
-        lock_cmd = "${pkgs.procps}/bin/pidof hyprlock || ${hyprlock}";
+        lock_cmd = "${lib.getExe' pkgs.procps "pidof"} hyprlock || ${hyprlock}";
 
         before_sleep_cmd = "${loginctl} lock-session";
 

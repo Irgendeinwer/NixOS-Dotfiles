@@ -185,7 +185,7 @@ in
         environment.TMPDIR = "/var/tmp";
         serviceConfig.ExecStart = [
           ""
-          "${withoutUserNs}/bin/without-userns ${nixDaemonBin} --daemon"
+          "${lib.getExe withoutUserNs} ${nixDaemonBin} --daemon"
         ];
       };
     };

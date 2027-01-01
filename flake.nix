@@ -236,10 +236,10 @@
               export NIGHTLY_LOG_HELPER=${./modules/services/scripts/nightly-log.sh}
               export NIGHTLY_ACTIVATE_HELPER=${./modules/services/scripts/nightly-activate.sh}
               export NIGHTLY_SIGNALS_HELPER=${./modules/services/scripts/nightly-signals.sh}
-              ${pkgs.bash}/bin/bash ${./tests/nightly-notify.sh}
-              ${pkgs.bash}/bin/bash ${./tests/nightly-gcroots.sh}
-              ${pkgs.bash}/bin/bash ${./tests/nightly-log.sh}
-              ${pkgs.bash}/bin/bash ${./tests/nightly-flow.sh}
+              ${lib.getExe pkgs.bash} ${./tests/nightly-notify.sh}
+              ${lib.getExe pkgs.bash} ${./tests/nightly-gcroots.sh}
+              ${lib.getExe pkgs.bash} ${./tests/nightly-log.sh}
+              ${lib.getExe pkgs.bash} ${./tests/nightly-flow.sh}
               mkdir -p "$out"
             '';
 
@@ -349,7 +349,7 @@
 
         without-userns-filter = pkgs.runCommandCC "without-userns-filter-test" { } ''
           "$CC" -O2 -Wall -Wextra -Werror ${./tests/without-userns.c} -o filter-probe
-          ./filter-probe ${pkgs.callPackage ./pkgs/without-userns.nix { }}/bin/without-userns
+          ./filter-probe ${lib.getExe (pkgs.callPackage ./pkgs/without-userns.nix { })}
           mkdir -p "$out"
         '';
       };

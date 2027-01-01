@@ -94,7 +94,7 @@ in
           };
           Service = {
             ExecStart = pkgs.writeShellScript "mpvpaper-start" ''
-              ${pkgs.coreutils}/bin/mkdir -p "$(${pkgs.coreutils}/bin/dirname ${escapeShellArg mpvSocket})"
+              ${getExe' pkgs.coreutils "mkdir"} -p "$(${getExe' pkgs.coreutils "dirname"} ${escapeShellArg mpvSocket})"
               exec ${mpvpaper} -o ${escapeShellArg (concatStringsSep " " mpvFlags)} '*' ${escapeShellArg cfg.path}
             '';
             Restart = "on-failure";
@@ -118,7 +118,7 @@ in
                 HYPRCTL=${escapeShellArg hyprctl}
                 JQ=${escapeShellArg jq}
                 SOCAT=${escapeShellArg socat}
-                ID_BIN=${escapeShellArg "${pkgs.coreutils}/bin/id"}
+                ID_BIN=${escapeShellArg (getExe' pkgs.coreutils "id")}
               ''
               + builtins.readFile ./scripts/mpvpaper-autopause.sh
             );

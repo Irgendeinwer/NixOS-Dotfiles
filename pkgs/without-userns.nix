@@ -5,6 +5,7 @@
 runCommandCC "without-userns"
   {
     buildInputs = [ libseccomp ];
+    meta.mainProgram = "without-userns";
   }
   ''
     mkdir -p "$out/bin"

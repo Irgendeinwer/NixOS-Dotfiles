@@ -76,7 +76,7 @@ in
         Type = "simple";
         RuntimeDirectory = "hotspot";
         RuntimeDirectoryMode = "0700";
-        ExecStartPre = "${pkgs.iw}/bin/iw reg set DE";
+        ExecStartPre = "${lib.getExe pkgs.iw} reg set DE";
         ExecStart = lib.getExe (
           pkgs.writeShellApplication {
             name = "start-hotspot";
@@ -94,7 +94,7 @@ in
             text = builtins.readFile ./scripts/start-hotspot.sh;
           }
         );
-        ExecStop = "${pkgs.linux-wifi-hotspot}/bin/create_ap --stop ${lib.escapeShellArg cfg.wifiInterface}";
+        ExecStop = "${lib.getExe' pkgs.linux-wifi-hotspot "create_ap"} --stop ${lib.escapeShellArg cfg.wifiInterface}";
         Restart = "on-failure";
         RestartSec = "5s";
       };

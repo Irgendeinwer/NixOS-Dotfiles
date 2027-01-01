@@ -50,10 +50,10 @@ let
     '';
 
   # Apps & UI
-  kitty = "${pkgs.kitty}/bin/kitty";
-  rofi = "${pkgs.rofi}/bin/rofi";
-  signal = "${pkgs.signal-desktop}/bin/signal-desktop";
-  easyeffects = "${pkgs.easyeffects}/bin/easyeffects";
+  kitty = lib.getExe pkgs.kitty;
+  rofi = lib.getExe pkgs.rofi;
+  signal = lib.getExe pkgs.signal-desktop;
+  easyeffects = lib.getExe pkgs.easyeffects;
   fileManagerEnabled =
     if osConfig != null then
       (osConfig.custom.desktop.fileManager.enable or false)
@@ -67,15 +67,15 @@ let
   fileManagerCmd = lib.getExe' fileManagerPkg "nemo";
 
   # CLI Utilities
-  brightnessctl = "${pkgs.brightnessctl}/bin/brightnessctl";
-  swayosdClient = "${config.services.swayosd.package}/bin/swayosd-client";
-  makoctl = "${pkgs.mako}/bin/makoctl";
-  cliphist = "${pkgs.cliphist}/bin/cliphist";
-  wlPaste = "${pkgs.wl-clipboard}/bin/wl-paste";
-  wlCopy = "${pkgs.wl-clipboard}/bin/wl-copy";
-  notifySend = "${pkgs.libnotify}/bin/notify-send";
-  hyprshot = "${pkgs.hyprshot}/bin/hyprshot";
-  planBin = "${scripts.plan}/bin/plan";
+  brightnessctl = lib.getExe pkgs.brightnessctl;
+  swayosdClient = lib.getExe' config.services.swayosd.package "swayosd-client";
+  makoctl = lib.getExe' pkgs.mako "makoctl";
+  cliphist = lib.getExe pkgs.cliphist;
+  wlPaste = lib.getExe' pkgs.wl-clipboard "wl-paste";
+  wlCopy = lib.getExe' pkgs.wl-clipboard "wl-copy";
+  notifySend = lib.getExe pkgs.libnotify;
+  hyprshot = lib.getExe pkgs.hyprshot;
+  planBin = lib.getExe scripts.plan;
   dcalBin =
     if (config.custom.desktop.planner.duxCalendar.package or null) != null then
       lib.getExe config.custom.desktop.planner.duxCalendar.package

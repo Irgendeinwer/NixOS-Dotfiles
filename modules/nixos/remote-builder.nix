@@ -64,7 +64,7 @@ let
   mdnsHostsSync = ./scripts/remote-builder-mdns.py;
   syncCommand = lib.escapeShellArgs (
     [
-      "${pkgs.python3}/bin/python3"
+      (lib.getExe pkgs.python3)
       "${mdnsHostsSync}"
       "--host"
       targetHost

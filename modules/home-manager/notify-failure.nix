@@ -16,7 +16,7 @@ lib.mkIf desktopEnabled {
     Unit.Description = "Desktop notification about the failed user unit %i";
     Service = {
       Type = "oneshot";
-      ExecStart = "${pkgs.libnotify}/bin/notify-send -u critical -a systemd \"Unit failed: %i\" \"See: journalctl --user -u %i\"";
+      ExecStart = "${lib.getExe pkgs.libnotify} -u critical -a systemd \"Unit failed: %i\" \"See: journalctl --user -u %i\"";
     };
   };
 }

@@ -995,7 +995,7 @@ in
                 "--nightly-enabled"
                 (if nightlyEnabled then "1" else "0")
                 "--systemctl"
-                "${config.systemd.package}/bin/systemctl"
+                (lib.getExe' config.systemd.package "systemctl")
               ]
               ++ statusUnitFlags
             );

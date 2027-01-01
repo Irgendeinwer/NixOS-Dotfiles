@@ -161,7 +161,7 @@ pkgs.runCommand "auto-upgrade-option-combinations" { nativeBuildInputs = [ pkgs.
   grep -q '^  UpdateHostKeys no$' ${sshConfigPath}
   ! grep -q 'accept-new' ${sshConfigPath}
 
-  fingerprints="$(${pkgs.openssh}/bin/ssh-keygen -lf ${../lib/github-known-hosts})"
+  fingerprints="$(${lib.getExe' pkgs.openssh "ssh-keygen"} -lf ${../lib/github-known-hosts})"
   printf '%s\n' "$fingerprints" | grep -q 'SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU'
   printf '%s\n' "$fingerprints" | grep -q 'SHA256:p2QAMXNIC1TJYWeIOttrVc98/R1BUFWu3/LiyKgUfQM'
   printf '%s\n' "$fingerprints" | grep -q 'SHA256:uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s'
