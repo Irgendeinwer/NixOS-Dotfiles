@@ -232,6 +232,7 @@
       badge.textContent = "Disabled";
       badge.dataset.tone = "muted";
       primary.textContent = "Off";
+      primary.title = "";
       secondary.textContent = "Nightly auto-builder is disabled";
       detailsWrap.open = false;
       detailsWrap.hidden = true;
@@ -264,6 +265,7 @@
       badge.dataset.tone = "crit";
       primary.textContent = `${last.stage || "error"} (exit ${last.exitCode})`;
     }
+    primary.title = primary.textContent;
 
     const metaParts = [];
     if (last && last.durationHuman) metaParts.push(`ran ${last.durationHuman}`);
