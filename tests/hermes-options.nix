@@ -44,7 +44,7 @@ let
 
   mockHermesInput.hermes-agent = {
     nixosModules.default = hermesModule;
-    packages.${system}.minimal = lib.makeOverridable (_: pkgs.hello) { };
+    packages.${system}.minimal = lib.makeOverridable (args: pkgs.hello // { passthru = args; }) { };
   };
 
   evalHermes = evalHermesWithInputs mockHermesInput;
@@ -149,6 +149,7 @@ in
 assert !disabled.services.matrix-continuwuity.enable;
 assert !disabled.services.searx.enable;
 assert !disabled.services.hermes-agent.enable;
+assert disabled.custom.services.hermes.package.passthru.extraDependencyGroups == [ "matrix" ];
 assert noModuleFailures disabled;
 # Enabled container stack: Matrix (Continuwuity) + Portal + .well-known
 assert noModuleFailures enabledContainer;
@@ -222,6 +223,11 @@ assert !enabledContainer.systemd.services.searx.serviceConfig.PrivateUsers;
 assert enabledContainer.systemd.services.searx.serviceConfig.ProtectProc == "default";
 # Enabled container stack: Hermes Agent + LiteLLM + Quota Aux + SSH Sandbox + SOPS
 assert enabledContainer.services.hermes-agent.enable;
+assert
+  enabledContainer.custom.services.hermes.package.passthru.extraDependencyGroups == [
+    "matrix"
+    "matrix-e2ee"
+  ];
 assert builtins.elem "hermes" enabledContainer.users.users.irgendeinwer.extraGroups;
 assert enabledContainer.services.avahi.enable;
 assert enabledContainer.services.avahi.nssmdns4;

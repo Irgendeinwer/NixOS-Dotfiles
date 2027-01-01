@@ -74,7 +74,10 @@ let
     if hasUpstreamModule then
       inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.minimal.override (
         {
-          extraDependencyGroups = [ "matrix" ];
+          extraDependencyGroups = [
+            "matrix"
+          ]
+          ++ lib.optional (cfg.matrix.enable && cfg.matrix.e2eeMode != "off") "matrix-e2ee";
         }
         // pmPackagesOverride
       )
@@ -161,7 +164,9 @@ in
       default = defaultPackage;
       defaultText = lib.literalExpression ''
         inputs.hermes-agent.packages.''${system}.minimal.override {
-          extraDependencyGroups = [ "matrix" ];
+          extraDependencyGroups =
+            [ "matrix" ]
+            ++ lib.optional (cfg.matrix.enable && cfg.matrix.e2eeMode != "off") "matrix-e2ee";
         }
       '';
       description = "Hermes Agent package used for the gateway service and host CLI.";
